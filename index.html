@@ -1446,6 +1446,9 @@ function videoCardView(){
   if(!v||!/^[A-Za-z0-9_-]{11}$/.test(v))return'';
   return '<h1>Live video</h1><div class="card" style="padding:10px 10px 12px"><div class="vidwrap"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
 }
+function ytLiveCard(){
+  return '<div class="card" style="padding:10px 12px"><a class="btn pri" style="text-decoration:none" href="https://www.youtube.com/channel/UCRXHc-KxKjDHUkEr_Yq0OPw/live" target="_blank" rel="noopener">Watch live on YouTube</a><div class="sub" style="margin-top:8px">Opens our YouTube channel and plays whatever is live now. If nothing is live yet, you will land on the channel page.</div></div>';
+}
 function wirePublicNinja(kept){
   var slot=document.getElementById('publicnjplayer'),start=document.getElementById('publicnjstart'),stop=document.getElementById('publicnjstop'),stage=document.getElementById('publicnjstage'),tools=document.getElementById('publicnjtools'),full=document.getElementById('publicnjfull'),shape=document.getElementById('publicnjshape');
   if(!slot)return;
@@ -1459,7 +1462,7 @@ function wirePublicNinja(kept){
 }
 
 function liveTab(){
-  var st=S.state,i=cur(),h=(ninjaViewUrl(S.config.ninjaView)?'':videoCardView())+scoreCard();
+  var st=S.state,i=cur(),njLive=ninjaViewUrl(S.config.ninjaView),h=(njLive?'':videoCardView())+(njLive?'':ytLiveCard())+scoreCard();
   if(!st.result){
     var on=i.batting.filter(function(b){return b.notOut});
     h+='<h1>Batters</h1><div class="card" style="padding:6px 16px"><table class="tbl"><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>'+
