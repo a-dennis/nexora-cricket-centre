@@ -395,8 +395,9 @@ function toast(m,ok){var t=document.createElement('div');t.className='toast'+(ok
 var FOOT='<div class="foot">Developed by <b>Anthony Dennis</b></div>';
 function api(method,url,body,orgKey,hdrs){
   var devTok=null;try{devTok=id?localStorage.getItem('sdev_'+id):null}catch(e){}
-  return fetch(url,{method:method,headers:Object.assign({'content-type':'application/json'},key?{'x-scorer-key':key}:{},devTok?{'x-scorer-device':devTok}:{},orgKey?{'x-org-key':orgKey}:{},orgSess()?{'x-org-session':orgSess()}:{},hdrs||{}),body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j}})});
+  return fetch(url,{method:method,headers:Object.assign({'content-type':'application/json'},key?{'x-scorer-key':key}:{},devTok?{'x-scorer-device':devTok}:{},scPass()?{'x-scorer-pass':scPass()}:{},orgKey?{'x-org-key':orgKey}:{},orgSess()?{'x-org-session':orgSess()}:{},hdrs||{}),body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j}})});
 }
+function scPass(){try{return localStorage.getItem('sc_pass')||''}catch(e){return''}}
 function chipCls(t){if(/^\d*W$/.test(t))return'bw';if(t==='4')return'b4';if(t==='6')return'b6';if(/Wd|Nb|B$|Lb$/.test(t))return'bx';if(t==='0')return'b0';return''}
 function chips(arr,pad){var h='';arr.forEach(function(t){h+='<div class="ball '+chipCls(t)+'">'+esc(t==='0'?'·':t)+'</div>'});for(var i=arr.length;i<(pad||0);i++)h+='<div class="ball bn">·</div>';return h}
 
@@ -1276,6 +1277,8 @@ function renderT(){
     else h+='<div class="mut" style="margin-top:8px;font-size:12.5px">Captain registration link not created yet - make one under Team registrations below.</div>';
 
     h+='<details class="lkpriv"><summary style="cursor:pointer;font-size:13px;margin:10px 0 4px">Scorer &amp; organiser links (keep private)</summary>';
+    var spk=null;try{spk=localStorage.getItem('sp_'+id)}catch(e){}
+    h+=spk?lkRow('Scorer pick link (choose the match)','/score#t='+id+'&p='+spk,{share:true}):'<button class="btn sec" id="mintsp" style="margin-top:8px">Create scorer pick link (one link for every match)</button>';
     var sks=(T.matches||[]).map(function(m){var k=null;try{k=localStorage.getItem('ck_'+m.id)}catch(e){}if(!k&&orgKeybox)k=orgKeybox.scorer[m.id]||null;return k?{id:m.id,title:m.title,key:k}:null}).filter(Boolean);
     if(sks.length)h+=sks.map(function(s){return lkRow('Scorer link - '+s.title,'/m/'+s.id+'#k='+s.key)}).join('');
     if(ownL)h+=lkRow('Private organiser link','/t/'+id+'#o='+ownL.key,{noOpen:true});
@@ -1317,6 +1320,7 @@ function renderT(){
   Array.prototype.forEach.call(document.querySelectorAll('[data-tap]'),function(b){b.onclick=function(){b.disabled=true;api('POST','/api/tournaments/'+id+'/teams/'+b.dataset.tap,{action:'approve'},(own?own.key:null)).then(function(r){b.disabled=false;if(!r.ok){toast(r.j.error||'Could not approve');return}toast('Team approved',1);loadT(true)}).catch(function(){b.disabled=false;toast('No connection. Try again.')})}});
   Array.prototype.forEach.call(document.querySelectorAll('[data-trm]'),function(b){b.onclick=function(){if(!confirm('Remove this team?'))return;api('POST','/api/tournaments/'+id+'/teams/'+b.dataset.trm,{action:'remove'},(own?own.key:null)).then(function(r){if(!r.ok){toast(r.j.error||'Could not remove');return}toast('Team removed',1);loadT(true)}).catch(function(){toast('No connection. Try again.')})}});
   Array.prototype.forEach.call(document.querySelectorAll('[data-rlm]'),function(b){b.onclick=function(){var pr=b.getAttribute('data-rlm').split(':');b.disabled=true;api('POST','/api/tournaments/'+id+'/teams/'+pr[0],{action:'role',player:+pr[1],role:pr[2]},(own?own.key:null)).then(function(r){b.disabled=false;if(!r.ok){toast(r.j.error||'Could not update');return}loadT(true)}).catch(function(){b.disabled=false;toast('No connection. Try again.')})}});
+  var spb=document.getElementById('mintsp');if(spb)spb.onclick=function(){spb.disabled=true;api('POST','/api/tournaments/'+id+'/scorer-pass',{}).then(function(r){spb.disabled=false;if(!r.ok){toast(r.j.error||'Could not create the link');return}try{localStorage.setItem('sp_'+id,r.j.pass)}catch(e){}copyTxt(location.origin+r.j.path);toast('Scorer pick link copied - send it to your scorer',1);loadT(true)}).catch(function(){spb.disabled=false;toast('No connection. Try again.')})};
   var mo2=document.getElementById('mintorg');if(mo2)mo2.onclick=function(){mo2.disabled=true;api('POST','/api/tournaments/'+id+'/organiser-link',{}).then(function(r){mo2.disabled=false;if(!r.ok){toast(r.j.error||'Could not create the link');return}tSave({id:id,name:T.name,key:r.j.orgKey});copyTxt(location.origin+'/t/'+id+'#o='+r.j.orgKey);toast('New private organiser link copied - keep it private',1);loadT(true)}).catch(function(){mo2.disabled=false;toast('No connection. Try again.')})};
 }
 function videoCard(){
@@ -1551,7 +1555,7 @@ function render(){
 function wire(){
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){tab=b.getAttribute('data-t');render()}});
   var sh=document.getElementById('share');
-  if(sh)sh.onclick=function(){var u=location.origin+'/m/'+id;if(navigator.share)navigator.share({title:S.config.title,url:u}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){toast('Link copied',1)})};
+  if(sh)sh.onclick=function(){var u=location.origin+'/live';if(navigator.share)navigator.share({title:S.config.title,url:u}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){toast('Link copied',1)})};
 }
 
 /* ---------- SCORER ---------- */
@@ -1897,7 +1901,9 @@ else if(mode==='r'){regPage()}
 else{
   if(mode==='s'){
     var m=location.hash.match(/k=([A-Za-z0-9]+)/);
-    try{if(m){localStorage.setItem('ck_'+id,m[1]);history.replaceState(null,'',location.pathname)}key=localStorage.getItem('ck_'+id)}catch(e){key=m?m[1]:null}
+    var pm=location.hash.match(/[#&]p=([A-Za-z0-9]+)/);
+    if(pm){try{localStorage.setItem('sc_pass',pm[1])}catch(e){}}
+    try{if(m||pm){if(m)localStorage.setItem('ck_'+id,m[1]);history.replaceState(null,'',location.pathname)}key=localStorage.getItem('ck_'+id)}catch(e){key=m?m[1]:null}
     if(m)keyboxCapture();
   }
   render();load(true);
