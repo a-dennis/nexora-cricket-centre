@@ -1052,7 +1052,9 @@ function wireNinjaPreview(){
   };
 }
 function viewPane(){
-  var h='<b>Watching the scores?</b><span class="mut" id="vlead"></span><div id="vgrps">';
+  // The same "Watch live on YouTube" card as the match Live tab, at the top of the
+  // Viewer tab, so anyone who opens the app can reach the live stream straight away.
+  var h=ytLiveCard()+'<b>Watching the scores?</b><span class="mut" id="vlead"></span><div id="vgrps">';
   // The Viewer tab lists only tournaments the organiser has switched on for the home
   // Viewer tab. Groups are never built from this device's saved tournament memory
   // (ct_list / ct_view): a tournament hidden with that switch used to keep showing
