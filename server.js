@@ -1008,6 +1008,14 @@ function cleanStoredTeams(list) {
 }
 // Public employee fields are authorised only for this tournament's approved teams.
 const PUBLIC_DETAIL_TOURNAMENT = 'whxrz4tw';
+// Viewer links for these tournaments are closed. A plain visitor can no longer
+// open the calendar or the match pages of a closed tournament, and the match API
+// refuses to hand over its scorecard. Nothing is deleted: the data stays in the
+// database and the organiser (organiser key or signed-in saved access) and a
+// valid scorer link keep working exactly as before.
+const CLOSED_VIEWER_TOURNAMENTS = new Set(['whxrz4tw']);
+const CLOSED_LINK_MESSAGE = 'This link is closed. Ask the organiser if you need access.';
+function closedViewerTournament(tid) { return !!tid && CLOSED_VIEWER_TOURNAMENTS.has(tid); }
 function registeredTeamRefs(m, t) {
   if (!t || t.id !== PUBLIC_DETAIL_TOURNAMENT || m.config.tid !== t.id) return [null, null];
   const approved = cleanStoredTeams(t.teams).filter(x => x.status === 'approved');
@@ -1458,6 +1466,7 @@ async function handle(req, res) {
       if (badAuth(ip)) return send(res, 429, { error: 'Too many failed attempts. Try again later.' });
       if (!(await validOrgSession(req.headers['x-org-session']))) noteBad(ip);
     }
+    if (!privileged && closedViewerTournament(t.id)) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
     if (privileged) {
       resp.registration = t.regKeyHash ? 'open' : 'closed';
       resp.pendingTeams = teams.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, name: x.name, players: x.players }));
@@ -1684,6 +1693,7 @@ async function handle(req, res) {
   if ((mt = p.match(/^\/api\/matches\/([a-z0-9]{6,12})$/)) && req.method === 'GET') {
     const m = await store.get(mt[1]);
     if (!m) return send(res, 404, { error: 'Match not found' });
+    if (closedViewerTournament(m.config && m.config.tid) && !(await canScore(req, m))) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
     if (url.searchParams.get('rev') === String(m.rev)) return send(res, 200, { unchanged: true, rev: m.rev });
     return send(res, 200, await matchAccessView(req, m));
   }
