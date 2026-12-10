@@ -914,8 +914,25 @@ async function scorerDeviceGrant(matchId, token) {
   if (g.exp && Date.parse(g.exp) < Date.now()) return null;
   return g.status === 'approved' ? 'approved' : (g.status === 'pending' ? 'pending' : (g.status === 'dismissed' ? 'dismissed' : null));
 }
-async function canScore(req, m) {
+// A tournament scorer pass is a second, tournament-wide way in for the person scoring
+// at the ground: one link, they pick the match, and it scores. Only the hash is stored,
+// the per-match scorer links are untouched, and it never grants organiser or media
+// rights. canScoreStrict (link or organiser only) is used where the pass must not count.
+function scorerPassSetting(tid) { return 'scorerpass_' + tid; }
+async function scorerPassOk(req, m) {
+  const raw = req.headers['x-scorer-pass'];
+  if (typeof raw !== 'string' || raw.length < 16 || raw.length > 64) return false;
+  const tid = m && m.config && m.config.tid;
+  if (!tid) return false;
+  const h = await store.getSetting(scorerPassSetting(tid));
+  // keyEq hashes the value it is given, so compare the raw pass - never sha(pass).
+  return !!h && keyEq(raw, h);
+}
+async function canScoreStrict(req, m) {
   return keyEq(req.headers['x-scorer-key'], m.keyHash) || organiserOwnsMatch(req, m);
+}
+async function canScore(req, m) {
+  return (await canScoreStrict(req, m)) || (await scorerPassOk(req, m));
 }
 async function canManageMatchMedia(req, m) {
   if (keyEq(req.headers['x-scorer-key'], m.keyHash)) {
@@ -1044,7 +1061,7 @@ function noteBad(ip) { const now = Date.now(); const a = (bad.get(ip) || []).fil
 const MAX_TOURNAMENTS = 100, MAX_PER_TOURNAMENT = 200, MAX_TEAMS_PER_TOURNAMENT = 40;
 const MIN_TEAM_PLAYERS = 2; // minimum players per registered team (organiser policy; raise to 15 if every slot is mandatory)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-const STATIC_OK = new Set(['index.html','camera.html','invite.html']);
+const STATIC_OK = new Set(['index.html','camera.html','invite.html','scorer.html']);
 // App version: hash of index.html on disk. Injected into served HTML as a meta tag
 // and exposed at /api/version so open tabs can detect a new deploy and reload once.
 const INDEX_RAW = fs.readFileSync(path.join(PUB, 'index.html'));
@@ -1522,6 +1539,22 @@ async function handle(req, res) {
     // and browser history; the #o= fragment never leaves the device.
     return send(res, 200, { ok: true, id: t.id, orgKey: key, organiserPath: '/t/' + t.id + '#o=' + key });
   }
+  if ((mt = p.match(/^\/api\/tournaments\/([a-z0-9]{6,12})\/scorer-pass$/)) && req.method === 'POST') {
+    // One private pick link for the person scoring at the ground: they open /score,
+    // choose today's match from a list, and score it. Minting again replaces the old
+    // pass, exactly like the captain and organiser links. Only the hash is stored.
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    if (badAuth(ip)) return send(res, 429, { error: 'Too many failed attempts. Try again later.' });
+    if (!(await validOrgSession(req.headers['x-org-session']))) return send(res, 403, { error: 'Sign in as organiser first.' });
+    if (await orgResetBlocked(res)) return;
+    const t = await store.tget(mt[1]);
+    if (!t) return send(res, 404, { error: 'Tournament not found' });
+    if ((await store.getSetting('orgtour_' + t.id)) !== t.keyHash) return send(res, 403, { error: 'Save this tournament access online first (from the device holding its private organiser link).' });
+    const pass = rnd(20);
+    await store.setSetting(scorerPassSetting(t.id), sha(pass));
+    auditOrg('scorer_pass_created', { ip, tournament: t.id });
+    return send(res, 200, { ok: true, pass, path: '/score#t=' + t.id + '&p=' + pass });
+  }
   if ((mt = p.match(/^\/api\/tournaments\/([a-z0-9]{6,12})\/listed$/)) && req.method === 'POST') {
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     if (badAuth(ip)) return send(res, 429, { error: 'Too many failed attempts. Try again later.' });
@@ -1701,7 +1734,7 @@ async function handle(req, res) {
   if ((mt = p.match(/^\/api\/matches\/([a-z0-9]{6,12})$/)) && req.method === 'GET') {
     const m = await store.get(mt[1]);
     if (!m) return send(res, 404, { error: 'Match not found' });
-    if ((closedViewerTournament(m.config && m.config.tid) || closedViewerMatch(m.id)) && !(await canScore(req, m))) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
+    if ((closedViewerTournament(m.config && m.config.tid) || closedViewerMatch(m.id)) && !(await canScoreStrict(req, m))) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
     if (url.searchParams.get('rev') === String(m.rev)) return send(res, 200, { unchanged: true, rev: m.rev });
     return send(res, 200, await matchAccessView(req, m));
   }
@@ -1735,6 +1768,31 @@ async function handle(req, res) {
   }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Unknown API' });
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+  // ---------- one permanent viewer link ----------
+  // /live is the single viewer address the organiser shares: it always opens whichever
+  // match is live right now, and falls back to the tournament calendar when nothing is
+  // live. The address never changes, so one share covers every match of the tournament.
+  if (p === '/live' || p === '/live/') {
+    let liveId = null, liveAt = -1, fallback = null, fbAt = -1;
+    for (const lt of await store.listedTournaments()) {
+      if (closedViewerTournament(lt.id)) continue;
+      const t = await store.tget(lt.id);
+      if (!t) continue;
+      if (!fallback) fallback = lt.id;
+      for (const m of await store.byTournament(lt.id)) {
+        if (closedViewerMatch(m.id)) continue;
+        const at = Date.parse(m.updated || '') || 0;
+        // Nothing live: fall back to the calendar of whichever tournament was played last.
+        if (at >= fbAt) { fbAt = at; fallback = lt.id; }
+        if (summary(m, t).status !== 'live') continue;
+        if (liveId === null || at >= liveAt) { liveAt = at; liveId = m.id; }
+      }
+    }
+    const to = liveId ? '/m/' + liveId : (fallback ? '/t/' + fallback : '/');
+    res.writeHead(302, { location: to, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    return res.end();
+  }
+  if (p === '/score' || p === '/score/') return serveStatic(res, 'scorer.html');
   if(p==='/invite/49asxecn')return serveStatic(res,'invite.html');
   if(p==='/camera')return serveStatic(res,'camera.html');
   if (p === '/' || p === '/launch' || /^\/(m|s|t|r)\/[a-z0-9]+\/?$/.test(p)) return serveStatic(res, 'index.html');
