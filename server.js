@@ -1072,7 +1072,17 @@ function serveStatic(res, rel) {
   const f = path.join(PUB, rel);
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
-    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    const ext = path.extname(f);
+    const h = { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+    // A page must never come back stale after a deploy. Some phones and in-app
+    // browsers keep a copy of an HTML page anyway, so every cache layer is told
+    // plainly not to store it and to revalidate if it does.
+    if (ext === '.html') {
+      h['cache-control'] = 'no-store, no-cache, must-revalidate, max-age=0';
+      h['pragma'] = 'no-cache';
+      h['expires'] = '0';
+    }
+    res.writeHead(200, h);
     res.end(rel === 'index.html' ? INDEX_SERVED : d);
   });
 }
