@@ -1475,7 +1475,11 @@ function liveTab(){
     var pp=partner(i);
     if(pp)h+='<div class="note2">Partnership <b>'+pp.runs+'</b> ('+pp.balls+' balls)'+(i.fow.length?' · Last wkt <b>'+esc(i.fow[i.fow.length-1].name)+'</b> '+i.fow[i.fow.length-1].runs+'/'+i.fow[i.fow.length-1].wkts:'')+'</div>';
     h+='</div>';
-    var bw=i.bowling.filter(function(b){return b.current})[0]||i.bowling.filter(function(b){return b.p===i.lastBowler})[0];
+    var bw=i.bowling.filter(function(b){return b.current})[0];
+    // A bowler picked for this over has no stats row until his first ball, so show the name
+    // he was picked under (with zeros) rather than the previous over's bowler or a blank.
+    if(!bw&&i.bowler!==null)bw={name:i.players.bowl[i.bowler],overs:'0',maidens:0,runs:0,wkts:0,econ:0};
+    if(!bw)bw=i.bowling.filter(function(b){return b.p===i.lastBowler})[0];
     h+='<h1>Bowler</h1><div class="card" style="padding:6px 16px"><table class="tbl"><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr>'+
       (bw?'<tr><td><b>'+esc(bw.name)+'</b>'+(i.bowler!==null?'<span class="star">*</span>':'')+'</td><td>'+bw.overs+'</td><td>'+bw.maidens+'</td><td>'+bw.runs+'</td><td class="'+(bw.wkts?'red':'')+'"><b>'+bw.wkts+'</b></td><td>'+bw.econ.toFixed(1)+'</td></tr>':'<tr><td colspan="6" class="mut">Waiting for bowler</td></tr>')+'</table></div>';
     h+='<h1>This over'+(i.done?'':' · Over '+i.curOverNo)+'</h1><div class="card" style="padding:14px 16px"><div class="balls">'+chips(i.thisOver,Math.max(6,i.thisOver.length))+'</div></div>';
