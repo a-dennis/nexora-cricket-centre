@@ -1053,7 +1053,10 @@ function wireNinjaPreview(){
 }
 function viewPane(){
   var h='<b>Watching the scores?</b><span class="mut" id="vlead"></span><div id="vgrps">';
-  knownTs().forEach(function(t){h+='<div class="vgrp" id="vg-'+esc(t.id)+'" data-n="'+esc(t.name)+'"><b class="fire">'+esc(t.name)+'</b><div class="mut" style="margin-top:6px">Loading scores...</div></div>'});
+  // The Viewer tab lists only tournaments the organiser has switched on for the home
+  // Viewer tab. Groups are never built from this device's saved tournament memory
+  // (ct_list / ct_view): a tournament hidden with that switch used to keep showing
+  // here on every device that had opened its calendar link before.
   h+='</div><span class="mut" id="vexp" style="display:none">No sign-in, nothing to create. Open the match link or calendar link the organiser shared - live scores, commentary and results update by themselves. Got a link on WhatsApp? Tap it, or paste it in the Open a link box below.</span>';
   h+='<button class="btn sec small" style="margin-top:10px" data-go="olink">Open a shared link</button>';
   h+='<div style="margin-top:16px;text-align:center"><a href="/launch">✨ Grand opening ceremony</a></div>';
