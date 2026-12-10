@@ -1016,6 +1016,13 @@ const PUBLIC_DETAIL_TOURNAMENT = 'whxrz4tw';
 const CLOSED_VIEWER_TOURNAMENTS = new Set(['whxrz4tw']);
 const CLOSED_LINK_MESSAGE = 'This link is closed. Ask the organiser if you need access.';
 function closedViewerTournament(tid) { return !!tid && CLOSED_VIEWER_TOURNAMENTS.has(tid); }
+// One match can be closed to viewers on its own, the same way: the empty duplicate
+// of a match that was created again. Nothing is deleted - the record stays in the
+// database, the organiser console still lists it, and any device holding its scorer
+// link still opens and scores it. A plain visitor no longer sees it in the home
+// live-scores group, the tournament calendar or its own match link.
+const CLOSED_VIEWER_MATCHES = new Set(['23z1oiux']);
+function closedViewerMatch(id) { return !!id && CLOSED_VIEWER_MATCHES.has(id); }
 function registeredTeamRefs(m, t) {
   if (!t || t.id !== PUBLIC_DETAIL_TOURNAMENT || m.config.tid !== t.id) return [null, null];
   const approved = cleanStoredTeams(t.teams).filter(x => x.status === 'approved');
@@ -1467,6 +1474,7 @@ async function handle(req, res) {
       if (!(await validOrgSession(req.headers['x-org-session']))) noteBad(ip);
     }
     if (!privileged && closedViewerTournament(t.id)) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
+    if (!privileged) resp.matches = resp.matches.filter((m) => !closedViewerMatch(m.id));
     if (privileged) {
       resp.registration = t.regKeyHash ? 'open' : 'closed';
       resp.pendingTeams = teams.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, name: x.name, players: x.players }));
@@ -1693,7 +1701,7 @@ async function handle(req, res) {
   if ((mt = p.match(/^\/api\/matches\/([a-z0-9]{6,12})$/)) && req.method === 'GET') {
     const m = await store.get(mt[1]);
     if (!m) return send(res, 404, { error: 'Match not found' });
-    if (closedViewerTournament(m.config && m.config.tid) && !(await canScore(req, m))) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
+    if ((closedViewerTournament(m.config && m.config.tid) || closedViewerMatch(m.id)) && !(await canScore(req, m))) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
     if (url.searchParams.get('rev') === String(m.rev)) return send(res, 200, { unchanged: true, rev: m.rev });
     return send(res, 200, await matchAccessView(req, m));
   }
