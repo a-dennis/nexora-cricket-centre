@@ -981,12 +981,9 @@ function fillOrgLinksRemote(area,items){
         else if(canSee)ch+=j.registration==='open'?note('Captain team entry: registration is open. Sign out of Organiser and sign in once with your password on this device - the link then stays here. A fresh link made under Team registrations disables the old one.'):note('Captain registration is closed for this tournament.');
         else ch+=note('Captain team entry: open this tournament\'s private organiser link on this device once to manage its registration link here.');
       }
-      var ms=(j.matches||[]).slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')});
-      ms.forEach(function(m){
-        var k=null;try{k=localStorage.getItem('ck_'+m.id)}catch(e){}
-        if(!k&&orgKeybox)k=orgKeybox.scorer[m.id]||null;
-        if(k)h+=lkRow('Scorer link - '+(m.title||m.teams.join(' vs ')),'/m/'+m.id+'#k='+k);
-      });
+      var ms=j.matches||[];
+      // The old per-match scorer links stay valid for anyone who already has one, but this
+      // private list keeps to two things: the organiser controls and the one pick link.
       if(!ms.length)h+=note('No matches in this tournament yet.');
       // One pick link for every match, in this private list as well as in the organiser
       // console: create it here when the tournament has none, then show it with Copy/Share.
@@ -1298,8 +1295,6 @@ function renderT(){
     h+='<details class="lkpriv"><summary style="cursor:pointer;font-size:13px;margin:10px 0 4px">Scorer &amp; organiser links (keep private)</summary>';
     var spk=null;try{spk=localStorage.getItem('sp_'+id)}catch(e){}
     h+=spk?lkRow('Scorer pick link (choose the match)','/score#t='+id+'&p='+spk,{share:true}):'<button class="btn sec" id="mintsp" style="margin-top:8px">Create scorer pick link (one link for every match)</button>';
-    var sks=(T.matches||[]).map(function(m){var k=null;try{k=localStorage.getItem('ck_'+m.id)}catch(e){}if(!k&&orgKeybox)k=orgKeybox.scorer[m.id]||null;return k?{id:m.id,title:m.title,key:k}:null}).filter(Boolean);
-    if(sks.length)h+=sks.map(function(s){return lkRow('Scorer link - '+s.title,'/m/'+s.id+'#k='+s.key)}).join('');
     if(ownL)h+=lkRow('Private organiser link','/t/'+id+'#o='+ownL.key,{noOpen:true});
     else h+='<button class="btn sec" id="mintorg" style="margin-top:8px">Create a new private organiser link (old ones stop working)</button>';
     h+='<div class="mut" style="font-size:12.5px;margin-top:6px">Keep the organiser and scorer links private - anyone with them can control the tournament. The registration link is the one to send captains.</div></details>';
