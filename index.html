@@ -375,7 +375,10 @@ function appVerCheck(){
       try{if(sessionStorage.getItem('ver_reloaded')===j.v)return;sessionStorage.setItem('ver_reloaded',j.v)}catch(e){}
       var ae=document.activeElement;
       if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')){_verCheckedAt=0;return}
-      location.reload();
+      // Reload on a version-stamped URL. A plain reload can be answered from a copy a
+      // phone or in-app browser kept of the old page; a URL it has never seen cannot.
+      var u=location.pathname+'?v='+encodeURIComponent(j.v)+location.hash;
+      try{location.replace(u)}catch(e){location.reload()}
     }
   }).catch(function(){});
 }
@@ -985,8 +988,24 @@ function fillOrgLinksRemote(area,items){
         if(k)h+=lkRow('Scorer link - '+(m.title||m.teams.join(' vs ')),'/m/'+m.id+'#k='+k);
       });
       if(!ms.length)h+=note('No matches in this tournament yet.');
+      // One pick link for every match, in this private list as well as in the organiser
+      // console: create it here when the tournament has none, then show it with Copy/Share.
+      var spk=null;try{spk=localStorage.getItem('sp_'+t.id)}catch(e){}
+      if(spk)h+=lkRow('Scorer pick link (choose the match)','/score#t='+t.id+'&p='+spk,{share:true});
+      else h+='<button class="btn sec" id="mintsp2-'+esc(t.id)+'" style="margin-top:8px">Create scorer pick link (one link for every match)</button>';
       if(capBox)capBox.innerHTML=ch;
       box.innerHTML=h;
+      var mb=document.getElementById('mintsp2-'+t.id);
+      if(mb)mb.onclick=function(){
+        mb.disabled=true;
+        api('POST','/api/tournaments/'+t.id+'/scorer-pass',{}).then(function(r){
+          if(!r.ok){mb.disabled=false;toast(r.j.error||'Could not create the link');return}
+          try{localStorage.setItem('sp_'+t.id,r.j.pass)}catch(e){}
+          copyTxt(location.origin+r.j.path);
+          toast('Scorer pick link copied - send it to your scorer',1);
+          fillOrgLinksRemote(area,items);
+        }).catch(function(){mb.disabled=false;toast('No connection. Try again.')});
+      };
     }).catch(fail);
   });
 }
