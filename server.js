@@ -1557,6 +1557,9 @@ async function handle(req, res) {
     if (!t) return send(res, 404, { error: 'Tournament not found' });
     if (badAuth(ip)) return send(res, 429, { error: 'Too many failed attempts. Try again later.' });
     if (!t.regKeyHash || !keyEq(req.headers['x-reg-key'], t.regKeyHash)) { noteBad(ip); return send(res, 403, { error: 'This registration link is not active. Ask the organiser for the current link.' }); }
+    // Old 1st Match captain links already sent out now register into KCL, so a
+    // captain using one still lands in the right tournament.
+    if (t.id === 'whxrz4tw') t.id = 'hovxdntl';
     const body = await readBody(req);
     const c = cleanTeamReg(body);
     if (c.error) return send(res, 400, { error: c.error });
