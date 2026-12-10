@@ -1016,6 +1016,22 @@ const PUBLIC_DETAIL_TOURNAMENT = 'whxrz4tw';
 const CLOSED_VIEWER_TOURNAMENTS = new Set(['whxrz4tw']);
 const CLOSED_LINK_MESSAGE = 'This link is closed. Ask the organiser if you need access.';
 function closedViewerTournament(tid) { return !!tid && CLOSED_VIEWER_TOURNAMENTS.has(tid); }
+// Organiser access to a closed viewer link: the organiser key on the request, or a
+// signed-in session holding this tournament's saved access. Read-only, and a wrong
+// key is simply not privileged here (a plain view never counts against the throttle).
+async function closedLinkOrganiserAccess(req, t) {
+  if (!t) return false;
+  const k = req.headers['x-org-key'];
+  if (k && keyEq(k, t.keyHash)) return true;
+  return !!(await savedOrgTournament(req, t));
+}
+// The old invitation card is a viewer link too: closed means a short notice page.
+// invite.html itself stays in the repo, untouched.
+const CLOSED_LINK_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KCL | Link closed</title><style>html,body{margin:0;min-height:100%;background:#170b28;color:#fff6df;font-family:system-ui,-apple-system,sans-serif}body{display:flex;align-items:center;justify-content:center;padding:24px}.card{max-width:420px;width:100%;text-align:center;border:1px solid #c89b4e;border-radius:22px;padding:30px 22px;background:linear-gradient(150deg,#3b1753,#28113f 60%,#4c2450)}h1{font-size:20px;margin:0 0 10px}p{margin:0 0 20px;color:#e7d6ff;font-size:15px;line-height:1.5}a{display:inline-block;color:#170b28;background:#e8b44a;border-radius:999px;padding:11px 20px;text-decoration:none;font-weight:600}</style></head><body><main class="card"><h1>This link is closed</h1><p>Ask the organiser if you need access.</p><a href="/">Go to KCL</a></main></body></html>';
+function serveClosedLink(res) {
+  res.writeHead(410, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(CLOSED_LINK_PAGE);
+}
 function registeredTeamRefs(m, t) {
   if (!t || t.id !== PUBLIC_DETAIL_TOURNAMENT || m.config.tid !== t.id) return [null, null];
   const approved = cleanStoredTeams(t.teams).filter(x => x.status === 'approved');
@@ -1436,6 +1452,9 @@ async function handle(req, res) {
     if (mt[1] !== PUBLIC_DETAIL_TOURNAMENT) return send(res, 404, {error:'Team details are not public for this tournament.'});
     const t = await store.tget(mt[1]);
     if (!t) return send(res, 404, {error:'Tournament not found'});
+    // Closed tournament: the public team list (names, employee IDs, departments) is a
+    // viewer link like the calendar. Organiser access keeps the full list.
+    if (closedViewerTournament(t.id) && !(await closedLinkOrganiserAccess(req, t))) return send(res, 410, { error: CLOSED_LINK_MESSAGE });
     return send(res, 200, {id:t.id,name:t.name,teams:cleanStoredTeams(t.teams).filter(x=>x.status==='approved').map(x=>({id:x.id,name:x.name,players:x.players.map(p=>({name:p.name,empId:p.empId||'',dept:p.dept||''}))}))});
   }
   if (p === '/api/tournaments/listed' && req.method === 'GET') {
@@ -1727,7 +1746,7 @@ async function handle(req, res) {
   }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Unknown API' });
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-  if(p==='/invite/49asxecn')return serveStatic(res,'invite.html');
+  if(p==='/invite/49asxecn')return serveClosedLink(res);
   if(p==='/camera')return serveStatic(res,'camera.html');
   if (p === '/' || p === '/launch' || /^\/(m|s|t|r)\/[a-z0-9]+\/?$/.test(p)) return serveStatic(res, 'index.html');
   return serveStatic(res, p.slice(1));
