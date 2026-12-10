@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff8e6">
+<title>Choose the match you are scoring · KCL</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1b1740;
+  background:radial-gradient(520px 420px at 100% -5%,#ffd45c88,transparent),radial-gradient(480px 460px at -10% 20%,#ff8fb355,transparent),radial-gradient(520px 420px at 105% 60%,#7ad7ff55,transparent),radial-gradient(460px 380px at 0% 100%,#c9a7ff55,transparent),#fff8e6;
+  background-attachment:fixed;min-height:100vh;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:18px 16px 40px}
+.top{display:flex;align-items:center;gap:9px;font-size:13px;color:#8a6d1f;font-weight:700}
+.mark{width:26px;height:26px;border-radius:9px;background:linear-gradient(135deg,#ffd45c,#c9a04b);display:inline-block;box-shadow:0 4px 14px #c9a04b55}
+h1{font-size:22px;margin:16px 0 4px;letter-spacing:-.3px;color:#3a2b00}
+.sub{color:#6d6791;font-size:13.5px;margin:0 0 14px}
+.grp{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:#8a6d1f;margin:18px 0 6px;font-weight:800}
+.card{background:#fffdf7;border:1px solid #ecd9a3;border-radius:20px;padding:14px 16px;box-shadow:0 10px 24px #c9a04b1f;margin-bottom:10px}
+.m{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:#fffdf7;border:1px solid #ecd9a3;border-radius:18px;padding:13px 15px;margin-bottom:9px;font:inherit;color:#3a2b00;cursor:pointer;box-shadow:0 8px 20px #c9a04b1a}
+.m:active{transform:scale(.985)}
+.m b{display:block;font-size:16px;line-height:1.25}
+.m small{display:block;color:#6d6791;font-size:12.5px;margin-top:3px}
+.tag{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.8px;border-radius:20px;padding:4px 10px;border:1px solid #e2d4b5;background:#faf3df;color:#8c6b2d;white-space:nowrap}
+.tag.live{background:#ffe9c9;border-color:#e8b45a;color:#8a4b00}
+.tag.done{background:#eef4ee;border-color:#cfe0cf;color:#3f6b45}
+.warn{background:#fff1d6;border:1px solid #e8b45a;color:#7a4a00;border-radius:14px;padding:11px 13px;font-size:13.5px;margin:12px 0}
+.mut{color:#6d6791;font-size:13px}
+.foot{text-align:center;font-size:11.5px;color:#8a6d1f;margin-top:22px}
+.foot b{color:#3a2b00}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><i class="mark"></i><span>KCL (KPD Cricket League)</span></div>
+  <h1>Choose the match you are scoring</h1>
+  <p class="sub" id="sub">Pick one match from the list. Only the match you pick opens for scoring.</p>
+  <div id="list"><div class="card mut">Loading matches…</div></div>
+  <div class="foot">Developed by <b>Anthony Dennis</b></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var list=document.getElementById('list'), sub=document.getElementById('sub');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function pair(){
+    var h=String(location.hash||'').replace(/^#/,''),out={};
+    h.split('&').forEach(function(kv){var i=kv.indexOf('=');if(i>0)out[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))});
+    return out;
+  }
+  function todayStr(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+  function niceDay(ds){
+    if(!ds)return '';
+    var p=String(ds).split('-');if(p.length!==3)return ds;
+    var d=new Date(+p[0],+p[1]-1,+p[2]);
+    if(isNaN(d.getTime()))return ds;
+    return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  }
+  var q=pair(), tid=q.t||'', pass=q.p||'';
+  try{
+    if(q.t)localStorage.setItem('sc_t',q.t);
+    if(q.p)localStorage.setItem('sc_p',q.p);
+    tid=localStorage.getItem('sc_t')||tid;
+    pass=localStorage.getItem('sc_p')||pass;
+  }catch(e){}
+  if(q.t||q.p){try{history.replaceState(null,'',location.pathname)}catch(e){}}
+
+  if(!tid||!pass){
+    list.innerHTML='<div class="warn">This link is incomplete. Ask the organiser for the scorer pick link.</div>';
+    sub.textContent='';
+    return;
+  }
+  function row(m){
+    var tag=m.status==='live'?'<span class="tag live">LIVE</span>':(m.status==='done'?'<span class="tag done">RESULT</span>':'<span class="tag">TO PLAY</span>');
+    var teams=(m.teams||[]).join(' vs ');
+    return '<button class="m" data-m="'+esc(m.id)+'"><span><b>'+esc(m.title||'Match')+'</b><small>'+esc(teams)+(m.date?' · '+esc(niceDay(m.date)):'')+'</small></span>'+tag+'</button>';
+  }
+  function order(a,b){
+    var s={live:0,new:1,done:2};
+    var d=(s[a.status]===undefined?1:s[a.status])-(s[b.status]===undefined?1:s[b.status]);
+    if(d)return d;
+    return String(b.date||'')<String(a.date||'')?-1:1;
+  }
+  fetch('/api/tournaments/'+encodeURIComponent(tid),{cache:'no-store'}).then(function(r){return r.json()}).then(function(t){
+    var ms=(t&&t.matches)||[];
+    if(!ms.length){
+      list.innerHTML='<div class="card mut">No matches yet. Ask the organiser to create the match, then open this link again.</div>';
+      return;
+    }
+    var today=todayStr();
+    var todays=ms.filter(function(m){return m.date===today}).sort(order);
+    var others=ms.filter(function(m){return m.date!==today}).sort(order);
+    var h='';
+    if(todays.length)h+='<div class="grp">Today · '+esc(niceDay(today))+'</div>'+todays.map(row).join('');
+    if(others.length)h+='<div class="grp">'+(todays.length?'Other matches':'Matches')+'</div>'+others.map(row).join('');
+    list.innerHTML=h;
+    if(t&&t.name)sub.textContent=t.name+' · pick one match to score';
+    // Quiet check that this device really can score, so a dead link is never a surprise
+    // in the middle of a match.
+    var first=ms[0];
+    fetch('/api/matches/'+encodeURIComponent(first.id),{cache:'no-store',headers:{'x-scorer-pass':pass}}).then(function(r){return r.json()}).then(function(j){
+      if(j&&j.canScore===false)list.insertAdjacentHTML('afterbegin','<div class="warn">This scorer link is not active any more. Ask the organiser for a new one.</div>');
+    }).catch(function(){});
+  }).catch(function(){
+    list.innerHTML='<div class="warn">Could not load the matches. Check the internet and open this link again.</div>';
+  });
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('[data-m]'):null;
+    if(!b)return;
+    location.href='/s/'+b.getAttribute('data-m')+'#p='+encodeURIComponent(pass);
+  });
+})();
+</script>
+</body>
+</html>
