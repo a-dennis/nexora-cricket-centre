@@ -1087,12 +1087,47 @@ function serveStatic(res, rel) {
   });
 }
 
+// ---------- live viewer count (organiser console only) ----------
+// A viewer page sends one small heartbeat while it is open. The organiser console
+// reads how many distinct viewers were seen in the last minute. Kept in memory only:
+// no database writes, nothing on the scoring path, counts reset on restart and every
+// open page re-beats within 30 seconds.
+const presence = new Map(); // viewer id -> { t: last heartbeat ms, m: match id or '' }
+const PRESENCE_TTL = 70e3;
+const PRESENCE_MAX = 5000;
+function presenceSweep() {
+  const now = Date.now();
+  for (const [k, v] of presence) if (now - v.t > PRESENCE_TTL) presence.delete(k);
+}
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   if (p === '/healthz') return send(res, 200, { ok: true, storage: store.kind });
   if (p === '/api/info') return send(res, 200, { storage: store.kind });
   if (p === '/api/version') return send(res, 200, { v: INDEX_VER });
+
+  // ---------- live viewer count (organiser console only) ----------
+  // POST is the public heartbeat from an open viewer page; GET is the organiser-only
+  // read the console polls. Nothing here touches match data.
+  if (p === '/api/watch' && req.method === 'POST') {
+    const body = await readBody(req, 2000);
+    const c = String((body && body.c) || ''), mid = String((body && body.m) || '');
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(c)) return send(res, 400, { error: 'Bad viewer id' });
+    if (!presence.has(c) && presence.size >= PRESENCE_MAX) {
+      presenceSweep();
+      if (presence.size >= PRESENCE_MAX) return send(res, 200, { ok: true });
+    }
+    presence.set(c, { t: Date.now(), m: /^[a-z0-9]{6,12}$/.test(mid) ? mid : '' });
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/watch' && req.method === 'GET') {
+    if (!(await validOrgSession(req.headers['x-org-session']))) return send(res, 403, { error: 'Sign in as organiser first.' });
+    presenceSweep();
+    const byMatch = {}; let all = 0;
+    for (const v of presence.values()) { all++; if (v.m) byMatch[v.m] = (byMatch[v.m] || 0) + 1; }
+    const mid = url.searchParams.get('m') || '';
+    return send(res, 200, { all, match: byMatch[mid] || 0 });
+  }
 
   // ---------- organiser sign-in for the main-screen organiser area ----------
   if (p === '/api/auth/status' && req.method === 'GET') {
@@ -1815,3 +1850,4 @@ http.createServer((req, res) => {
     console.error(e); send(res, 500, { error: 'Server error' });
   });
 }).listen(PORT, () => console.log('Cricket centre on :' + PORT + ' storage=' + store.kind));
+
