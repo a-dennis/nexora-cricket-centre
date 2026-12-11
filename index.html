@@ -1951,14 +1951,15 @@ else{
 })();
 /* ---------- viewer heartbeat (feeds the organiser console count only) ---------- */
 (function(){
-  if(mode!=='m'&&mode!=='t')return;
+  var hp=location.pathname,hm=hp.match(/^\/(m|s|t|r)\/([a-z0-9]+)/),hMode=hm?hm[1]:(hp.replace(/\/+$/,'')==='/launch'?'launch':'home'),hId=hm?hm[2]:'';
+  if(hMode!=='m'&&hMode!=='t')return;
   var wid='';
   try{wid=sessionStorage.getItem('kcl_wid')||'';if(!wid){wid='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);sessionStorage.setItem('kcl_wid',wid)}}catch(e){wid='w'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
   var last=0;
   function beat(){
     if(document.hidden)return;
     var now=Date.now();if(now-last<15000)return;last=now;
-    try{fetch('/api/watch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({c:wid,m:mode==='m'?id:''}),keepalive:true,cache:'no-store'}).catch(function(){})}catch(e){}
+    try{fetch('/api/watch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({c:wid,m:hMode==='m'?hId:''}),keepalive:true,cache:'no-store'}).catch(function(){})}catch(e){}
   }
   beat();
   setInterval(beat,30000);
