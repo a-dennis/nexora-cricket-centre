@@ -49,10 +49,14 @@ function normalizeConfig(c) {
   return out;
 }
 
-function mkInnings(cfg, i) {
+function mkInnings(cfg, i, swapped) {
   const round = Math.floor(i / 2);
   const first = round % 2 ? 1 - cfg.batFirst : cfg.batFirst;
-  const bat = i % 2 === 0 ? first : 1 - first;
+  let bat = i % 2 === 0 ? first : 1 - first;
+  // Organiser side-swap: a recorded {t:'sides',inn} event flips which team bats this
+  // innings. Only ever added on an innings with nothing recorded in it, so no ball,
+  // run, wicket or target ever changes meaning.
+  if (swapped) bat = 1 - bat;
   const bowl = 1 - bat;
   return {
     superOver: round, phaseInnings: i % 2, maxBalls: round ? 6 : cfg.overs * 6, wicketLimit: round ? 2 : cfg.teams[bat].players.length - 1,
@@ -85,7 +89,7 @@ function finishInnings(cfg, st, why) {
   if (inn.done) return;
   inn.done = true; inn.endedBy = why;
   if (st.cur % 2 === 0) {
-    st.cur += 1; const n = mkInnings(cfg, st.cur); n.target = inn.runs + 1; st.innings.push(n);
+    st.cur += 1; const n = mkInnings(cfg, st.cur, st.sides && st.sides[st.cur]); n.target = inn.runs + 1; st.innings.push(n);
   } else {
     const a = st.innings[st.cur - 1], b = st.innings[st.cur];
     if (inn.superOver) {
@@ -260,12 +264,16 @@ function applyBall(cfg, st, ev) {
 }
 
 function replay(cfg, events) {
-  const st = { innings: [mkInnings(cfg, 0)], cur: 0, result: null };
+  // Side swaps are read up front: each {t:'sides',inn} toggles that innings. A swap is
+  // only accepted on an empty innings, so the flag can never reinterpret recorded balls.
+  const sides = {};
+  for (const ev of events) if (ev && ev.t === 'sides' && Number.isInteger(ev.inn) && ev.inn >= 0) sides[ev.inn] = !sides[ev.inn];
+  const st = { innings: [mkInnings(cfg, 0, sides[0])], cur: 0, result: null, sides };
   for (const ev of events) {
     const inn = st.innings[st.cur];
     if (ev.t === 'superOver') {
       const error = superStartError(cfg, st); if (error) throw new Error(error);
-      st.cur = st.innings.length; st.innings.push(mkInnings(cfg, st.cur)); st.result = null;
+      st.cur = st.innings.length; st.innings.push(mkInnings(cfg, st.cur, sides[st.cur])); st.result = null;
     } else if (ev.t === 'sel') {
       const p = ev.player;
       if (ev.role === 'bowler') inn.bowler = p;
@@ -279,7 +287,7 @@ function replay(cfg, events) {
       inn.runs=ev.runs;inn.wkts=ev.wkts;inn.balls=ev.balls===null?0:ev.balls;inn.summary=true;inn.summaryBalls=ev.balls;
       finishInnings(cfg,st,'summary');
     } else if(ev.t==='completedSummary') {
-      st.innings=[mkInnings(cfg,0),mkInnings(cfg,1)];
+      st.innings=[mkInnings(cfg,0,sides[0]),mkInnings(cfg,1,sides[1])];
       st.innings.forEach((x,j)=>{const q=ev.innings[j];x.runs=q.runs;x.wkts=q.wkts;x.balls=q.balls===null?0:q.balls;x.summary=true;x.summaryBalls=q.balls;x.done=true;x.endedBy='summary';});
       st.cur=1;st.innings[1].target=ev.innings[0].runs===null?null:ev.innings[0].runs+1;
       // Firebase omits null object fields. A stored summary without winner is a tie.

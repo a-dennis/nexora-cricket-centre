@@ -1948,6 +1948,256 @@ else{
   setInterval(load,3000);setInterval(tickLabel,1000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
 }
+
+/* ---------- match-day fixes and the scorer link, in the organiser console ----------
+   Added 2026-12-12 after a live incident: a Super Over started on the wrong side and a
+   wrong batsman was picked, and neither could be put right from the console. This block
+   is add-only - it wraps the console render, adds two cards and two shortcut buttons, and
+   changes nothing that already worked. Every change it makes previews before and after,
+   asks for a confirm, and refuses a change that would clash. Every lookup is scoped to its
+   own card, so a re-render can never leave two cards pointing at each other's controls. */
+(function(){
+  'use strict';
+  var FX={mid:'',rev:0,data:null,body:null,sel:null};
+
+  function tours(){ return matchTList().filter(function(t){return t&&t.id&&ORG_SHOW_TOURS[t.id]}); }
+
+  function fetchMatches(){
+    var list=tours();
+    return Promise.all(list.map(function(t){
+      return api('GET','/api/tournaments/'+t.id).then(function(r){return r.ok?{t:t,j:r.j}:null}).catch(function(){return null});
+    })).then(function(rows){
+      var out=[];
+      rows.forEach(function(rec){
+        if(!rec||!rec.j)return;
+        (rec.j.matches||[]).forEach(function(m){out.push({tid:rec.t.id,tname:rec.j.name||rec.t.name,m:m})});
+      });
+      out.sort(function(a,b){return String(b.m.date||'').localeCompare(String(a.m.date||''))});
+      return out;
+    });
+  }
+
+  function innLabel(inn){
+    return inn.superOver?('Super Over '+inn.superOver+' · '+(inn.phaseInnings===0?'1st':'2nd')+' innings'):((inn.idx===0?'1st':'2nd')+' innings');
+  }
+  function started(inn){
+    return !!(inn.done||inn.summary||inn.balls>0||(inn.ballLog&&inn.ballLog.length)||(inn.batting&&inn.batting.length)||inn.striker!==null||inn.non!==null||inn.bowler!==null);
+  }
+  function playerLine(st,team,p){
+    var bits=[];
+    (st.innings||[]).forEach(function(inn){
+      if(inn.bat!==team||inn.summary||!inn.batting)return;
+      var b=null;
+      (inn.batting||[]).forEach(function(x){if(x.p===p)b=x});
+      if(!b)return;
+      bits.push(b.runs+' off '+b.balls+(b.out?', out':(b.onStrike?', on strike':'')));
+    });
+    return bits.join(' · ');
+  }
+
+  /* ---- card 1: fix a match ---- */
+  function fixCardHtml(){
+    return '<h1>Fix a match</h1><div class="card kcl-fix"><p class="mut">Two corrections after a wrong tap. Swap the side that batted an innings, or correct a player\'s name on this match. Both show you the before and after first, ask you to confirm, and refuse a change that would clash. No ball, run, wicket or result is ever changed.</p><label>Match</label><select class="kcl-fix-m"><option value="">Loading matches…</option></select><div class="kcl-fix-body" style="margin-top:10px"><span class="mut">Choose a match above.</span></div></div>';
+  }
+  function fixRender(){
+    var box=FX.body;
+    if(!box||!document.body.contains(box))return;
+    var d=FX.data;
+    if(!d){box.innerHTML='<span class="mut">Choose a match above.</span>';return}
+    var st=d.state||{},cfg=d.config||{},teams=cfg.teams||[];
+    var h='<b>Innings</b>';
+    (st.innings||[]).forEach(function(inn){
+      var score=(inn.runs==='?'||inn.runs===undefined)?'—':(inn.runs+'/'+inn.wkts);
+      h+='<div style="padding:10px 0;border-top:1px solid #e5e0d8">'
+        +'<b>'+esc(innLabel(inn))+'</b>'
+        +'<div class="mut" style="font-size:12.5px;margin-top:2px">'+esc(inn.batName)+' batting · '+esc(inn.bowlName)+' bowling · '+esc(String(score))+(inn.overs&&inn.overs!=='?'?' ('+esc(inn.overs)+' ov)':'')+'</div>'
+        +(started(inn)?'<div class="mut" style="font-size:12px;margin-top:5px">Balls recorded, so the sides cannot be swapped here</div>':'<button class="btn sec small" style="margin-top:8px;max-width:200px" data-fx-swap="'+inn.idx+'">Swap sides</button>')
+        +'</div>';
+    });
+    h+='<b style="display:block;margin-top:14px">Players</b><div class="mut" style="font-size:12.5px">A rename changes the name on this match only. The team list, the balls and the score stay as they are.</div>';
+    teams.forEach(function(team,ti){
+      h+='<div style="margin-top:10px"><b>'+esc(team.name)+'</b>';
+      (team.players||[]).forEach(function(p,pi){
+        var name=typeof p==='string'?p:(p&&p.name)||'';
+        var line=playerLine(st,ti,pi);
+        h+='<div style="padding:8px 0;border-top:1px solid #e5e0d8"><div style="overflow-wrap:anywhere">'+esc(name)+(line?' <small class="mut">'+esc(line)+'</small>':'')+'</div><button class="btn sec small" style="margin-top:6px;max-width:150px" data-fx-ren="'+ti+':'+pi+'">Rename</button></div>';
+      });
+      h+='</div>';
+    });
+    box.innerHTML=h;
+  }
+  function fixLoad(mid){
+    FX.mid=mid;
+    var box=FX.body;
+    if(box&&document.body.contains(box))box.innerHTML='<span class="mut">Loading…</span>';
+    api('GET','/api/matches/'+mid).then(function(r){
+      if(!r.ok){if(box&&document.body.contains(box))box.innerHTML='<div class="warn">'+esc((r.j&&r.j.error)||'Could not load this match.')+'</div>';return}
+      FX.data=r.j;FX.rev=r.j.rev;
+      fixRender();
+    }).catch(function(){if(box&&document.body.contains(box))box.innerHTML='<div class="warn">No connection. Nothing was changed.</div>'});
+  }
+  function fixSwap(mid,inn){
+    api('POST','/api/matches/'+mid+'/fix-sides',{inn:+inn,apply:false}).then(function(r){
+      if(!r.ok){toast((r.j&&r.j.error)||'Could not check that swap');return}
+      var p=r.j.preview||{},rev=r.j.rev;
+      var d=openSheet('<h2>Swap the sides in '+esc(p.label||'this innings')+'</h2>'
+        +'<div class="card" style="margin:10px 0"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">BEFORE</div><b>'+esc(p.batBefore)+'</b> batting · '+esc(p.bowlBefore)+' bowling</div>'
+        +'<div class="card" style="margin:10px 0;border-color:#e8b45a"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">AFTER</div><b>'+esc(p.batAfter)+'</b> batting · '+esc(p.bowlAfter)+' bowling</div>'
+        +'<p class="mut" style="font-size:13px">Nothing has been entered in this innings yet, so no ball, run, wicket or result changes. Both scoreboards will show the swapped side.</p>'
+        +'<div class="warn" id="fx-err" hidden></div>'
+        +'<button class="btn pri" id="fx-go">Confirm swap</button><button class="btn sec" id="fx-no">Cancel</button>');
+      d.querySelector('#fx-no').onclick=closeSheet;
+      d.querySelector('#fx-go').onclick=function(){
+        var b=this;b.disabled=true;
+        api('POST','/api/matches/'+mid+'/fix-sides',{inn:+inn,apply:true,expectRev:rev}).then(function(r2){
+          if(!r2.ok){b.disabled=false;var e=d.querySelector('#fx-err');e.hidden=false;e.textContent=(r2.j&&r2.j.error)||'Not swapped.';return}
+          closeSheet();toast('Sides swapped. Score unchanged.',1);fixLoad(mid);
+        }).catch(function(){b.disabled=false;var e=d.querySelector('#fx-err');e.hidden=false;e.textContent='No connection. Nothing was changed.'});
+      };
+    }).catch(function(){toast('No connection. Nothing was changed.')});
+  }
+  function fixRename(mid,team,player,oldName){
+    var d=openSheet('<h2>Correct a player name</h2><b>'+esc(oldName)+'</b>'
+      +'<p class="mut" style="font-size:13px">This changes the name on this match only. Balls, runs, wickets and the result stay exactly as they are, and the team list is untouched.</p>'
+      +'<label>Correct name</label><input id="fx-name" maxlength="24" value="'+esc(oldName)+'" autocomplete="off">'
+      +'<div id="fx-prev"></div><div class="warn" id="fx-err" hidden></div>'
+      +'<button class="btn pri" id="fx-check">Check the change</button><button class="btn sec" id="fx-no">Cancel</button>');
+    d.querySelector('#fx-no').onclick=closeSheet;
+    d.querySelector('#fx-check').onclick=function(){
+      var b=this,to=d.querySelector('#fx-name').value,err=d.querySelector('#fx-err'),prev=d.querySelector('#fx-prev');
+      err.hidden=true;b.disabled=true;
+      api('POST','/api/matches/'+mid+'/fix-rename',{team:+team,player:+player,to:to,apply:false}).then(function(r){
+        b.disabled=false;
+        if(!r.ok){prev.innerHTML='';err.hidden=false;err.textContent=(r.j&&r.j.error)||'That name cannot be used.';return}
+        var p=r.j.preview||{};
+        b.hidden=true;
+        var places=(p.places&&p.places.length)?p.places.map(function(x){return esc(x.label)+': '+x.runs+' off '+x.balls+(x.out?', out ('+esc(x.out)+')':(x.atCrease?', at the crease':''))}).join('<br>'):'Not in the batting card of this match.';
+        prev.innerHTML='<div class="card" style="margin:10px 0"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">BEFORE</div><b>'+esc(p.before)+'</b><div class="mut" style="font-size:12.5px;margin-top:4px">'+places+'</div></div>'
+          +'<div class="card" style="margin:10px 0;border-color:#e8b45a"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">AFTER</div><b>'+esc(p.after)+'</b><div class="mut" style="font-size:12.5px;margin-top:4px">'+places+'</div></div>'
+          +'<button class="btn pri" id="fx-apply">Confirm: rename to '+esc(p.after)+'</button>';
+        var ab=prev.querySelector('#fx-apply');
+        ab.onclick=function(){
+          ab.disabled=true;
+          api('POST','/api/matches/'+mid+'/fix-rename',{team:+team,player:+player,to:p.after,apply:true,expectRev:r.j.rev}).then(function(r2){
+            if(!r2.ok){ab.disabled=false;err.hidden=false;err.textContent=(r2.j&&r2.j.error)||'Not renamed.';return}
+            closeSheet();toast('Name corrected on this match. Score unchanged.',1);fixLoad(mid);
+          }).catch(function(){ab.disabled=false;err.hidden=false;err.textContent='No connection. Nothing was changed.'});
+        };
+      }).catch(function(){b.disabled=false;err.hidden=false;err.textContent='No connection. Nothing was changed.'});
+    };
+  }
+  function fixMount(pane){
+    if(!pane||pane.querySelector('.kcl-fix'))return;
+    pane.insertAdjacentHTML('beforeend',fixCardHtml());
+    var card=pane.querySelector('.kcl-fix');
+    var sel=card.querySelector('.kcl-fix-m'),body=card.querySelector('.kcl-fix-body');
+    if(!sel||!body)return;
+    FX.sel=sel;FX.body=body;
+    body.onclick=function(e){
+      var b=e.target&&e.target.closest?e.target.closest('[data-fx-swap],[data-fx-ren]'):null;
+      if(!b||!FX.mid)return;
+      if(b.hasAttribute('data-fx-swap')){fixSwap(FX.mid,b.getAttribute('data-fx-swap'));return}
+      var a=String(b.getAttribute('data-fx-ren')).split(':'),ti=+a[0],pi=+a[1];
+      var cfg=(FX.data&&FX.data.config)||{},t=(cfg.teams||[])[ti]||{},p=((t.players||[])[pi]);
+      fixRename(FX.mid,ti,pi,String(typeof p==='string'?p:((p&&p.name)||'')));
+    };
+    fetchMatches().then(function(rows){
+      if(!document.body.contains(sel))return;
+      if(!rows.length){sel.innerHTML='<option value="">No matches in your KCL tournament yet</option>';return}
+      sel.innerHTML=rows.map(function(x){
+        var tag=x.m.status==='live'?' · live':(x.m.status==='done'?' · finished':'');
+        return '<option value="'+esc(x.m.id)+'">'+esc(x.m.title||(x.m.teams||[]).join(' vs '))+' · '+esc(x.m.date||'')+esc(tag)+'</option>';
+      }).join('');
+      var live=null;
+      rows.forEach(function(x){if(!live&&x.m.status==='live')live=x});
+      var pick=live||rows[0];
+      if(pick){sel.value=pick.m.id;fixLoad(pick.m.id)}
+    }).catch(function(){if(document.body.contains(sel))sel.innerHTML='<option value="">Could not load matches</option>'});
+    sel.onchange=function(){if(sel.value)fixLoad(sel.value)};
+  }
+
+  /* ---- card 2: the scorer link, always findable ---- */
+  function spKey(tid){
+    try{var a=localStorage.getItem('sp_'+tid);if(a)return a}catch(e){}
+    return (orgKeybox&&orgKeybox.sp&&orgKeybox.sp[tid])||'';
+  }
+  function matchKey(mid){
+    try{var a=localStorage.getItem('ck_'+mid);if(a)return a}catch(e){}
+    return (orgKeybox&&orgKeybox.scorer&&orgKeybox.scorer[mid])||'';
+  }
+  function spCapture(){
+    if(!orgKeybox||!orgKeyboxKey)return;
+    var dirty=false;
+    tours().forEach(function(t){
+      try{var a=localStorage.getItem('sp_'+t.id);if(a&&!(orgKeybox.sp||{})[t.id]){orgKeybox.sp=orgKeybox.sp||{};orgKeybox.sp[t.id]=a;dirty=true}}catch(e){}
+    });
+    if(dirty)keyboxSave();
+  }
+  function scorerCardHtml(){
+    return '<h1>Scorer links</h1><div class="card kcl-sl"><p class="mut">The scorer link opens scoring for a match. Anyone holding it can score, so send it privately, never in a group. It is kept encrypted in your organiser box, so it shows here on any device you sign in to with your password.</p><div class="kcl-sl-body"><span class="mut">Loading…</span></div></div>';
+  }
+  function scorerRender(box,rows){
+    if(!box||!document.body.contains(box))return;
+    var list=tours(),h='';
+    if(!list.length)h='<span class="mut">Open your KCL tournament first.</span>';
+    list.forEach(function(t){
+      var sp=spKey(t.id);
+      h+='<div class="lkgrp">'+esc(t.name)+'</div>';
+      if(sp)h+=lkRow('Scorer pick link (one link for every match)','/score#t='+t.id+'&p='+sp,{share:true});
+      else h+='<div class="mut" style="font-size:12.5px;margin:6px 0">No scorer link is saved for this tournament on this device yet.</div><button class="btn sec" data-kcl-mint="'+esc(t.id)+'">Create a scorer link</button>';
+      var ms=rows.filter(function(x){return x.tid===t.id}).slice(0,10);
+      ms.forEach(function(x){
+        var k=matchKey(x.m.id);
+        var label=(x.m.title||(x.m.teams||[]).join(' vs '))+(x.m.status==='live'?' · live':'');
+        if(k)h+=lkRow('Scorer link · '+label,'/s/'+x.m.id+'#k='+k,{share:true});
+        else h+='<div class="lkrow"><span class="lkname">'+esc(label)+'</span><span class="lkbtns"><span class="mut" style="font-size:12px">Not saved on this device</span></span></div>';
+      });
+    });
+    box.innerHTML=h;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-kcl-mint]'),function(b){
+      b.onclick=function(){
+        var tid=b.getAttribute('data-kcl-mint');
+        var d=openSheet('<h2>Create a scorer link</h2>'
+          +'<div class="card" style="margin:10px 0"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">BEFORE</div>No scorer link is saved on this device. If a scorer is already scoring with an older link, that link stops working the moment you confirm.</div>'
+          +'<div class="card" style="margin:10px 0;border-color:#e8b45a"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">AFTER</div>A new scorer pick link, shown here and copied, and saved in your organiser box so it is on every device you sign in to.</div>'
+          +'<div class="warn" id="fx-err" hidden></div><button class="btn pri" id="fx-go">Confirm: create the link</button><button class="btn sec" id="fx-no">Cancel</button>');
+        d.querySelector('#fx-no').onclick=closeSheet;
+        d.querySelector('#fx-go').onclick=function(){
+          var go=this;go.disabled=true;
+          api('POST','/api/tournaments/'+tid+'/scorer-pass',{}).then(function(r){
+            if(!r.ok){go.disabled=false;var e=d.querySelector('#fx-err');e.hidden=false;e.textContent=(r.j&&r.j.error)||'Could not create the link';return}
+            try{localStorage.setItem('sp_'+tid,r.j.pass)}catch(e){}
+            if(orgKeybox){orgKeybox.sp=orgKeybox.sp||{};orgKeybox.sp[tid]=r.j.pass;keyboxSave()}
+            copyTxt(location.origin+r.j.path);
+            closeSheet();toast('Scorer link ready and copied',1);scorerLoad();
+          }).catch(function(){go.disabled=false;var e=d.querySelector('#fx-err');e.hidden=false;e.textContent='No connection. Nothing was created.'});
+        };
+      };
+    });
+  }
+  function scorerLoad(){
+    var pane=document.querySelector('[data-org-pane="broadcast"]');
+    var card=pane?pane.querySelector('.kcl-sl'):null;
+    var box=card?card.querySelector('.kcl-sl-body'):null;
+    if(box)box.innerHTML='<span class="mut">Loading…</span>';
+    fetchMatches().then(function(rows){spCapture();scorerRender(box,rows)}).catch(function(){if(box&&document.body.contains(box))box.innerHTML='<div class="warn">No connection. Tap Organiser again to retry.</div>'});
+  }
+
+  function mount(area){
+    if(!area||!orgSess())return;
+    fixMount(area.querySelector('[data-org-pane="matches"]'));
+    var bc=area.querySelector('[data-org-pane="broadcast"]');
+    if(bc&&!bc.querySelector('.kcl-sl')){bc.insertAdjacentHTML('afterbegin',scorerCardHtml());scorerLoad()}
+    var sc=area.querySelector('.simple-shortcuts');
+    if(sc&&!sc.querySelector('[data-kcl-jump]')){
+      sc.insertAdjacentHTML('beforeend','<button class="btn sec" data-kcl-jump="broadcast">Scorer link</button><button class="btn sec" data-kcl-jump="matches">Fix a match</button>');
+      Array.prototype.forEach.call(sc.querySelectorAll('[data-kcl-jump]'),function(b){b.onclick=function(){simpleOrgSelect(b.getAttribute('data-kcl-jump'))}});
+    }
+  }
+  var beforeFix=renderOrgArea;
+  renderOrgArea=function(area){beforeFix(area);try{mount(area)}catch(e){}};
+})();
+
 })();
 /* ---------- viewer heartbeat (feeds the organiser console count only) ---------- */
 (function(){

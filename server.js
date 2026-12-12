@@ -1811,6 +1811,95 @@ async function handle(req, res) {
     const m3 = await store.get(m.id);
     return send(res, 200, await matchAccessView(req, m3));
   }
+  // ---------- organiser console: two safe match corrections ----------
+  // Both are organiser-only (saved tournament access + signed-in session), both preview
+  // before and after, both require an explicit apply, and both refuse a change that would
+  // clash. Neither can touch a recorded ball, run, wicket, target or result: a side swap
+  // is accepted only on an innings with nothing recorded in it, and a rename rewrites one
+  // name in this match's own team list while the event log stays exactly as it was.
+  const fixInningsLabel = (inn) => inn.superOver
+    ? ('Super Over ' + inn.superOver + ' · ' + (inn.phaseInnings === 0 ? '1st' : '2nd') + ' innings')
+    : ((inn.idx === 0 ? '1st' : '2nd') + ' innings');
+  const fixSidesPreview = (config, events, inn) => {
+    const a = engine.replay(config, events);
+    const b = engine.replay(config, events.concat([{ t: 'sides', inn }]));
+    const before = a.innings[inn], after = b.innings[inn];
+    if (!before || !after) return null;
+    return {
+      inn, label: fixInningsLabel(before),
+      batBefore: config.teams[before.bat].name, bowlBefore: config.teams[before.bowl].name,
+      batAfter: config.teams[after.bat].name, bowlAfter: config.teams[after.bowl].name,
+      scoreBefore: before.runs + '/' + before.wkts, changed: before.bat !== after.bat,
+    };
+  };
+  if ((mt = p.match(/^\/api\/matches\/([a-z0-9]{6,12})\/fix-sides$/)) && req.method === 'POST') {
+    const m = await store.get(mt[1]);
+    if (!m) return send(res, 404, { error: 'Match not found' });
+    if (!(await organiserOwnsMatch(req, m))) return send(res, 403, { error: 'Sign in as organiser on a device holding this tournament\'s saved access.' });
+    if (await orgResetBlocked(res)) return;
+    const body = await readBody(req, 2000);
+    const inn = Number(body && body.inn);
+    if (!Number.isInteger(inn) || inn < 0) return send(res, 400, { error: 'Choose an innings first.' });
+    let st;
+    try { st = engine.replay(m.config, m.events); } catch (e) { return send(res, 409, { error: 'This match\'s record could not be read, so nothing was changed.' }); }
+    if (inn >= st.innings.length) return send(res, 400, { error: 'That innings does not exist on this match.' });
+    const cur = st.innings[inn];
+    const started = !!(cur.done || cur.summary || cur.balls > 0 || cur.log.length || cur.order.length || cur.bowler !== null || cur.striker !== null || cur.non !== null);
+    if (started) return send(res, 409, { error: 'That innings already has players or balls recorded. Swapping the teams now would move those runs to the other side, so nothing was changed. Use Undo in the scorer link if that innings was started by mistake.' });
+    const preview = fixSidesPreview(m.config, m.events, inn);
+    if (!preview) return send(res, 400, { error: 'That innings does not exist on this match.' });
+    const pair = inn ^ 1;
+    if (pair < st.innings.length && st.innings[pair].bat === (1 - cur.bat)) return send(res, 409, { error: 'Both innings would then be batted by the same team, so nothing was changed.' });
+    if (!(body && body.apply === true)) return send(res, 200, { ok: true, applied: false, rev: m.rev, preview });
+    if (body.expectRev !== undefined && Number(body.expectRev) !== m.rev) return send(res, 409, { error: 'This match changed on another device. Open it again and check before swapping.', rev: m.rev });
+    const events = m.events.concat([{ t: 'sides', inn }]);
+    if (events.length > 800) return send(res, 400, { error: 'This match is at its event limit, so nothing was changed.' });
+    try { engine.replay(m.config, events); } catch (e) { return send(res, 409, { error: 'That swap would break this match\'s record, so nothing was changed.' }); }
+    if (!(await store.update(m.id, events, m.rev))) return send(res, 409, { error: 'This match changed on another device. Open it again and check before swapping.' });
+    auditOrg('match_sides_swapped', { match: m.id, inn });
+    const m2 = await store.get(m.id);
+    const st2 = engine.replay(m2.config, m2.events);
+    const after = st2.innings[inn];
+    return send(res, 200, { ok: true, applied: true, rev: m2.rev, preview, state: after ? { inn, label: fixInningsLabel(after), batting: m2.config.teams[after.bat].name, bowling: m2.config.teams[after.bowl].name } : null });
+  }
+  if ((mt = p.match(/^\/api\/matches\/([a-z0-9]{6,12})\/fix-rename$/)) && req.method === 'POST') {
+    const m = await store.get(mt[1]);
+    if (!m) return send(res, 404, { error: 'Match not found' });
+    if (!(await organiserOwnsMatch(req, m))) return send(res, 403, { error: 'Sign in as organiser on a device holding this tournament\'s saved access.' });
+    if (await orgResetBlocked(res)) return;
+    const body = await readBody(req, 2000);
+    const team = Number(body && body.team), player = Number(body && body.player);
+    const teams = (m.config && Array.isArray(m.config.teams)) ? m.config.teams : [];
+    if (!teams[team] || !Array.isArray(teams[team].players)) return send(res, 400, { error: 'Choose a player first.' });
+    const list = teams[team].players;
+    if (!Number.isInteger(player) || player < 0 || player >= list.length) return send(res, 400, { error: 'Choose a player first.' });
+    const before = String(list[player] == null ? '' : list[player]);
+    const to = engine.cleanName(body && body.to, 24);
+    if (!to) return send(res, 400, { error: 'Type the correct name, up to 24 characters.' });
+    if (to.toLowerCase() === before.toLowerCase()) return send(res, 409, { error: 'That is already the name on this match.' });
+    if (list.some((x, i) => i !== player && String(x).trim().toLowerCase() === to.toLowerCase())) {
+      return send(res, 409, { error: 'Another player in ' + teams[team].name + ' is already called ' + to + '. Two players with the same name cannot be told apart on the card, so nothing was changed.' });
+    }
+    let st;
+    try { st = engine.replay(m.config, m.events); } catch (e) { return send(res, 409, { error: 'This match\'s record could not be read, so nothing was changed.' }); }
+    const places = [];
+    st.innings.forEach((inn, idx) => {
+      if (inn.bat !== team || inn.summary) return;
+      const b = inn.batters && inn.batters[player];
+      if (!b || !b.in) return;
+      places.push({ inn: idx, label: fixInningsLabel(inn), runs: b.runs, balls: b.balls, out: b.out ? b.out.text : null, atCrease: inn.striker === player || inn.non === player });
+    });
+    const preview = { team: teams[team].name, player, before, after: to, places };
+    if (!(body && body.apply === true)) return send(res, 200, { ok: true, applied: false, rev: m.rev, preview });
+    if (body.expectRev !== undefined && Number(body.expectRev) !== m.rev) return send(res, 409, { error: 'This match changed on another device. Open it again and check before renaming.', rev: m.rev });
+    const config = JSON.parse(JSON.stringify(m.config));
+    config.teams[team].players[player] = to;
+    try { engine.replay(config, m.events); } catch (e) { return send(res, 409, { error: 'That name would break this match\'s record, so nothing was changed.' }); }
+    await store.setConfig(m.id, config, true);
+    auditOrg('match_player_renamed', { match: m.id, team, player });
+    const m2 = await store.get(m.id);
+    return send(res, 200, { ok: true, applied: true, rev: m2.rev, preview: Object.assign({}, preview, { after: String((m2.config.teams[team].players || [])[player] || '') }) });
+  }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Unknown API' });
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   // ---------- one permanent viewer link ----------
