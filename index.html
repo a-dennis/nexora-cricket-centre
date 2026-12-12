@@ -1949,18 +1949,29 @@ else{
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
 }
 
+
+
 /* ---------- match-day fixes and the scorer link, in the organiser console ----------
    Added 2026-12-12 after a live incident: a Super Over started on the wrong side and a
    wrong batsman was picked, and neither could be put right from the console. This block
    is add-only - it wraps the console render, adds two cards and two shortcut buttons, and
    changes nothing that already worked. Every change it makes previews before and after,
-   asks for a confirm, and refuses a change that would clash. Every lookup is scoped to its
-   own card, so a re-render can never leave two cards pointing at each other's controls. */
+   asks for a confirm, and refuses a change that would clash. Nothing recorded is ever
+   rewritten or deleted: a correction is a new line in the same history, so the card is
+   rebuilt from it and the original ball stays readable. */
 (function(){
   'use strict';
   var FX={mid:'',rev:0,data:null,body:null,sel:null};
+  var WK=[['bowled','Bowled'],['caught','Caught'],['lbw','LBW'],['stumped','Stumped'],['runout','Run out'],['hitwicket','Hit wicket'],['other','Other']];
 
   function tours(){ return matchTList().filter(function(t){return t&&t.id&&ORG_SHOW_TOURS[t.id]}); }
+
+  function practiceIds(){
+    var out=[];
+    try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('ck_')===0) out.push(k.slice(3)); } }catch(e){}
+    if(orgKeybox&&orgKeybox.scorer) Object.keys(orgKeybox.scorer).forEach(function(id){ if(out.indexOf(id)<0) out.push(id); });
+    return out.filter(function(id){ return /^[a-z0-9]{6,12}$/.test(id); });
+  }
 
   function fetchMatches(){
     var list=tours();
@@ -1972,8 +1983,23 @@ else{
         if(!rec||!rec.j)return;
         (rec.j.matches||[]).forEach(function(m){out.push({tid:rec.t.id,tname:rec.j.name||rec.t.name,m:m})});
       });
-      out.sort(function(a,b){return String(b.m.date||'').localeCompare(String(a.m.date||''))});
-      return out;
+      var have={};
+      out.forEach(function(x){have[x.m.id]=1});
+      var extra=practiceIds().filter(function(id){return !have[id]}).slice(0,20);
+      return Promise.all(extra.map(function(id){
+        return api('GET','/api/matches/'+id).then(function(r){
+          if(!r.ok||!r.j||!r.j.config)return null;
+          var j=r.j;
+          if(j.config.tid)return null;
+          return {tid:'',tname:'Practice',m:{id:j.id,title:j.config.title||'Practice match',date:j.config.date||'',
+            status:(j.state&&j.state.result)?'done':((j.state&&j.state.lastBall)?'live':'new'),
+            teams:(j.config.teams||[]).map(function(t){return t.name})}};
+        }).catch(function(){return null});
+      })).then(function(list){
+        list.forEach(function(x){if(x)out.push(x)});
+        out.sort(function(a,b){return String(b.m.date||'').localeCompare(String(a.m.date||''))});
+        return out;
+      });
     });
   }
 
@@ -1994,10 +2020,19 @@ else{
     });
     return bits.join(' · ');
   }
+  function ballStrip(inn){
+    var log=inn.ballLog||[];
+    if(!log.length)return '';
+    var h='<div class="mut" style="font-size:12px;margin-top:8px">Tap a ball to correct it</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">';
+    log.forEach(function(b){
+      h+='<button data-fx-ball="'+b.ev+'" style="min-width:40px;height:34px;border-radius:10px;border:1px solid #e2d4b5;background:#fffdf7;color:#3a2b00;font-weight:800;font-size:13px;padding:0 9px">'+esc(b.tok||'0')+'</button>';
+    });
+    return h+'</div>';
+  }
 
   /* ---- card 1: fix a match ---- */
   function fixCardHtml(){
-    return '<h1>Fix a match</h1><div class="card kcl-fix"><p class="mut">Two corrections after a wrong tap. Swap the side that batted an innings, or correct a player\'s name on this match. Both show you the before and after first, ask you to confirm, and refuse a change that would clash. No ball, run, wicket or result is ever changed.</p><label>Match</label><select class="kcl-fix-m"><option value="">Loading matches…</option></select><div class="kcl-fix-body" style="margin-top:10px"><span class="mut">Choose a match above.</span></div></div>';
+    return '<h1>Fix a match</h1><div class="card kcl-fix"><p class="mut">Something wrong on the card? Change one ball, swap the side that batted an innings, or correct a player\'s name. You always see the before and after first and confirm it. Nothing already recorded is deleted.</p><label>Match</label><select class="kcl-fix-m"><option value="">Loading matches…</option></select><div class="kcl-fix-body" style="margin-top:10px"><span class="mut">Choose a match above.</span></div></div>';
   }
   function fixRender(){
     var box=FX.body;
@@ -2008,10 +2043,13 @@ else{
     var h='<b>Innings</b>';
     (st.innings||[]).forEach(function(inn){
       var score=(inn.runs==='?'||inn.runs===undefined)?'—':(inn.runs+'/'+inn.wkts);
+      var why=inn.summary?'This innings was entered as a final score, so its sides cannot be swapped here'
+        :(started(inn)?'This innings already has balls, so its sides cannot be swapped here':'');
       h+='<div style="padding:10px 0;border-top:1px solid #e5e0d8">'
         +'<b>'+esc(innLabel(inn))+'</b>'
         +'<div class="mut" style="font-size:12.5px;margin-top:2px">'+esc(inn.batName)+' batting · '+esc(inn.bowlName)+' bowling · '+esc(String(score))+(inn.overs&&inn.overs!=='?'?' ('+esc(inn.overs)+' ov)':'')+'</div>'
-        +(started(inn)?'<div class="mut" style="font-size:12px;margin-top:5px">Balls recorded, so the sides cannot be swapped here</div>':'<button class="btn sec small" style="margin-top:8px;max-width:200px" data-fx-swap="'+inn.idx+'">Swap sides</button>')
+        +(why?'<div class="mut" style="font-size:12px;margin-top:5px">'+why+'</div>':'<button class="btn sec small" style="margin-top:8px;max-width:200px" data-fx-swap="'+inn.idx+'">Swap sides</button>')
+        +ballStrip(inn)
         +'</div>';
     });
     h+='<b style="display:block;margin-top:14px">Players</b><div class="mut" style="font-size:12.5px">A rename changes the name on this match only. The team list, the balls and the score stay as they are.</div>';
@@ -2036,6 +2074,106 @@ else{
       fixRender();
     }).catch(function(){if(box&&document.body.contains(box))box.innerHTML='<div class="warn">No connection. Nothing was changed.</div>'});
   }
+
+  /* ---- correct one ball: tap the ball, tap what it should be, confirm ---- */
+  function totalsHtml(t){
+    var h='';
+    (t.innings||[]).forEach(function(i){ h+='<div>'+esc(i.name)+' <b>'+i.runs+'/'+i.wkts+'</b> <small class="mut">('+esc(i.overs)+' ov)</small></div>'; });
+    if(t.result) h+='<div class="mut" style="margin-top:4px">'+esc(t.result)+'</div>';
+    return h;
+  }
+  function fixBall(mid,i){
+    var d=openSheet('<h2>Correct a ball</h2><div class="mut" id="fx-where" style="margin-bottom:6px">Loading…</div>'
+      +'<div class="mut" style="font-size:12.5px;margin-top:6px">What should this ball be?</div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'
+      +[0,1,2,3,4,6].map(function(r){return '<button class="btn sec small" data-fx-r="'+r+'" style="max-width:66px">'+r+'</button>'}).join('')
+      +'<button class="btn sec small" data-fx-x="wd" style="max-width:96px">Wide</button>'
+      +'<button class="btn sec small" data-fx-x="nb" style="max-width:96px">No ball</button>'
+      +'<button class="btn sec small" data-fx-x="b" style="max-width:96px">Bye</button>'
+      +'<button class="btn sec small" data-fx-x="lb" style="max-width:96px">Leg bye</button>'
+      +'<button class="btn sec small" data-fx-w="1" style="max-width:96px">Wicket</button>'
+      +'</div><div id="fx-wk" hidden style="margin-top:10px"></div>'
+      +'<div id="fx-cancelball" style="margin-top:10px"></div>'
+      +'<div class="warn" id="fx-err" hidden style="margin-top:10px"></div>'
+      +'<div id="fx-prev"></div>'
+      +'<button class="btn sec" id="fx-no" style="margin-top:10px">Close</button>');
+    var err=d.querySelector('#fx-err'), prev=d.querySelector('#fx-prev'), wk=d.querySelector('#fx-wk');
+    d.querySelector('#fx-no').onclick=closeSheet;
+    var choice=null;
+
+    function showErr(msg){ prev.innerHTML=''; err.hidden=false; err.textContent=msg; }
+    function clearErr(){ err.hidden=true; }
+    function renderPreview(p){
+      var h='<div class="card" style="margin:10px 0"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">BEFORE</div>'
+        +'<b>'+esc(p.beforeLabel)+'</b><div class="mut" style="font-size:12.5px;margin-top:4px">'+totalsHtml(p.before)+'</div></div>'
+        +'<div class="card" style="margin:10px 0;border-color:#e8b45a"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">AFTER</div>'
+        +'<b>'+esc(p.afterLabel)+'</b><div class="mut" style="font-size:12.5px;margin-top:4px">'+totalsHtml(p.after)+'</div></div>'
+        +'<button class="btn pri" id="fx-apply">Confirm this change</button>';
+      prev.innerHTML=h;
+      d.querySelector('#fx-where').textContent=p.where;
+      var b=d.querySelector('#fx-apply');
+      b.onclick=function(){
+        b.disabled=true;
+        var body={i:+i,apply:true,expectRev:FX.rev};
+        if(p.cancel)body.cancel=true; else { body.r=choice.r; body.x=choice.x||''; if(choice.w)body.w=choice.w; }
+        api('POST','/api/matches/'+mid+'/fix-ball',body).then(function(r2){
+          if(!r2.ok){b.disabled=false;showErr((r2.j&&r2.j.error)||'Not changed.');return}
+          closeSheet();toast('Ball corrected. Nothing was deleted.',1);fixLoad(mid);
+        }).catch(function(){b.disabled=false;showErr('No connection. Nothing was changed.');});
+      };
+    }
+    function preview(extra){
+      clearErr();
+      var body={i:+i,apply:false};
+      Object.keys(extra||{}).forEach(function(k){body[k]=extra[k]});
+      api('POST','/api/matches/'+mid+'/fix-ball',body).then(function(r){
+        if(!r.ok){showErr((r.j&&r.j.error)||'That change cannot be made.');return}
+        renderPreview(r.j.preview);
+      }).catch(function(){showErr('No connection. Nothing was changed.');});
+    }
+    Array.prototype.forEach.call(d.querySelectorAll('[data-fx-r],[data-fx-x],[data-fx-w]'),function(b){
+      b.onclick=function(){
+        if(b.hasAttribute('data-fx-r')){ choice={r:+b.getAttribute('data-fx-r'),x:''}; wk.hidden=true; preview(choice); }
+        else if(b.hasAttribute('data-fx-x')){ choice={r:0,x:b.getAttribute('data-fx-x')}; wk.hidden=true; preview(choice); }
+        else {
+          wk.hidden=false;
+          wk.innerHTML='<div class="mut" style="font-size:12.5px">How did the batter get out?</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'
+            +WK.map(function(k){return '<button class="btn sec small" data-fx-k="'+k[0]+'" style="max-width:110px">'+k[1]+'</button>'}).join('')+'</div>'
+            +'<div class="mut" style="font-size:12.5px;margin-top:10px">Which batter is out?</div><div style="display:flex;gap:8px;margin-top:8px">'
+            +'<button class="btn sec small" data-fx-who="s" style="max-width:120px">On strike</button><button class="btn sec small" data-fx-who="n" style="max-width:120px">Other end</button></div>';
+          Array.prototype.forEach.call(wk.querySelectorAll('[data-fx-k]'),function(kb){
+            kb.onclick=function(){ choice=choice||{r:0,x:''}; choice.w=Object.assign({},choice.w||{}, {k:kb.getAttribute('data-fx-k'), who:(choice.w&&choice.w.who)||'s'}); if(choice.w.k&&choice.w.who)preview(choice); };
+          });
+          Array.prototype.forEach.call(wk.querySelectorAll('[data-fx-who]'),function(wb){
+            wb.onclick=function(){ choice=choice||{r:0,x:''}; choice.w=Object.assign({},choice.w||{}, {who:wb.getAttribute('data-fx-who')}); if(choice.w.k)preview(choice); };
+          });
+        }
+      };
+    });
+    // Cancel is offered only for the very last ball of the match: anything earlier has balls
+    // after it that were counted on top of it.
+    var lastEv=null;
+    (function(){
+      var st=FX.data&&FX.data.state; if(!st||!st.innings||!st.innings.length)return;
+      for(var k=st.innings.length-1;k>=0;k--){ var log=st.innings[k].ballLog||[]; if(log.length){ lastEv=log[log.length-1].ev; break; } }
+    })();
+    if(lastEv!==null&&String(lastEv)===String(i)){
+      d.querySelector('#fx-cancelball').innerHTML='<button class="btn sec" id="fx-cancelball-b">This ball was never bowled</button>';
+      d.querySelector('#fx-cancelball-b').onclick=function(){ choice=null; wk.hidden=true; preview({cancel:true}); };
+    }
+    // show where this ball sits straight away
+    (function(){
+      var st=FX.data&&FX.data.state, where='', label='';
+      (st&&st.innings||[]).forEach(function(inn){
+        (inn.ballLog||[]).forEach(function(b){
+          if(String(b.ev)===String(i)){ where='Over '+(b.ov+1)+(b.lb?', ball '+b.lb:''); label=b.tok||'0'; }
+        });
+      });
+      if(where)d.querySelector('#fx-where').textContent=where+' — now '+label;
+      prev.innerHTML='<div class="mut" style="font-size:12.5px">Tap what it should have been.</div>';
+    })();
+  }
+
   function fixSwap(mid,inn){
     api('POST','/api/matches/'+mid+'/fix-sides',{inn:+inn,apply:false}).then(function(r){
       if(!r.ok){toast((r.j&&r.j.error)||'Could not check that swap');return}
@@ -2070,7 +2208,7 @@ else{
         b.disabled=false;
         if(!r.ok){prev.innerHTML='';err.hidden=false;err.textContent=(r.j&&r.j.error)||'That name cannot be used.';return}
         var p=r.j.preview||{};
-        b.hidden=true;
+        b.style.display='none';
         var places=(p.places&&p.places.length)?p.places.map(function(x){return esc(x.label)+': '+x.runs+' off '+x.balls+(x.out?', out ('+esc(x.out)+')':(x.atCrease?', at the crease':''))}).join('<br>'):'Not in the batting card of this match.';
         prev.innerHTML='<div class="card" style="margin:10px 0"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">BEFORE</div><b>'+esc(p.before)+'</b><div class="mut" style="font-size:12.5px;margin-top:4px">'+places+'</div></div>'
           +'<div class="card" style="margin:10px 0;border-color:#e8b45a"><div class="mut" style="font-size:11.5px;letter-spacing:.08em">AFTER</div><b>'+esc(p.after)+'</b><div class="mut" style="font-size:12.5px;margin-top:4px">'+places+'</div></div>'
@@ -2094,19 +2232,21 @@ else{
     if(!sel||!body)return;
     FX.sel=sel;FX.body=body;
     body.onclick=function(e){
-      var b=e.target&&e.target.closest?e.target.closest('[data-fx-swap],[data-fx-ren]'):null;
+      var b=e.target&&e.target.closest?e.target.closest('[data-fx-swap],[data-fx-ren],[data-fx-ball]'):null;
       if(!b||!FX.mid)return;
       if(b.hasAttribute('data-fx-swap')){fixSwap(FX.mid,b.getAttribute('data-fx-swap'));return}
+      if(b.hasAttribute('data-fx-ball')){fixBall(FX.mid,b.getAttribute('data-fx-ball'));return}
       var a=String(b.getAttribute('data-fx-ren')).split(':'),ti=+a[0],pi=+a[1];
       var cfg=(FX.data&&FX.data.config)||{},t=(cfg.teams||[])[ti]||{},p=((t.players||[])[pi]);
       fixRename(FX.mid,ti,pi,String(typeof p==='string'?p:((p&&p.name)||'')));
     };
     fetchMatches().then(function(rows){
       if(!document.body.contains(sel))return;
-      if(!rows.length){sel.innerHTML='<option value="">No matches in your KCL tournament yet</option>';return}
+      if(!rows.length){sel.innerHTML='<option value="">No matches yet</option>';return}
       sel.innerHTML=rows.map(function(x){
         var tag=x.m.status==='live'?' · live':(x.m.status==='done'?' · finished':'');
-        return '<option value="'+esc(x.m.id)+'">'+esc(x.m.title||(x.m.teams||[]).join(' vs '))+' · '+esc(x.m.date||'')+esc(tag)+'</option>';
+        var pre=x.tid?'':'Practice · ';
+        return '<option value="'+esc(x.m.id)+'">'+pre+esc(x.m.title||(x.m.teams||[]).join(' vs '))+' · '+esc(x.m.date||'')+esc(tag)+'</option>';
       }).join('');
       var live=null;
       rows.forEach(function(x){if(!live&&x.m.status==='live')live=x});
@@ -2197,7 +2337,6 @@ else{
   var beforeFix=renderOrgArea;
   renderOrgArea=function(area){beforeFix(area);try{mount(area)}catch(e){}};
 })();
-
 })();
 /* ---------- viewer heartbeat (feeds the organiser console count only) ---------- */
 (function(){

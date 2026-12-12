@@ -1900,6 +1900,98 @@ async function handle(req, res) {
     const m2 = await store.get(m.id);
     return send(res, 200, { ok: true, applied: true, rev: m2.rev, preview: Object.assign({}, preview, { after: String((m2.config.teams[team].players || [])[player] || '') }) });
   }
+  // ---------- organiser console: correct one recorded ball ----------
+  // A correction never rewrites or deletes a ball. It appends {t:'fix', i, ball:{...}} (or
+  // {t:'fix', i, cancel:true}) and the card is rebuilt from the log, so the original ball
+  // and the correction both stay readable. Organiser only, preview before and after, and
+  // refused in plain words when the change would make the card disagree with itself.
+  const ballLabel = (ev) => {
+    if (!ev || ev.t !== 'ball') return 'Ball';
+    const r = Number(ev.r) || 0, x = ev.x || '';
+    const base = x === 'wd' ? 'Wide' : x === 'nb' ? 'No ball' : x === 'b' ? 'Bye' : x === 'lb' ? 'Leg bye' : '';
+    let label = base ? (base + (r ? ' + ' + r : '')) : (r + (r === 1 ? ' run' : ' runs'));
+    if (ev.w) label += ' and a wicket';
+    return label;
+  };
+  const fixTotals = (st, cfg) => ({
+    innings: st.innings.map((i) => ({ name: cfg.teams[i.bat].name, runs: i.runs, wkts: i.wkts, balls: i.balls, overs: Math.floor(i.balls / 6) + (i.balls % 6 ? '.' + (i.balls % 6) : '') })),
+    result: st.result ? st.result.text : null,
+  });
+  const fixStructureProblem = (a, b) => {
+    if (a.innings.length !== b.innings.length) return 'That would change how the match is split into innings, so nothing was changed.';
+    for (let k = 0; k < a.innings.length; k++) {
+      const x = a.innings[k], y = b.innings[k];
+      if (x.bat !== y.bat) return 'That would change which team batted an innings, so nothing was changed.';
+      if (!!x.done !== !!y.done || String(x.endedBy) !== String(y.endedBy)) return 'That would change when an innings ended, so nothing was changed. Change the later balls first.';
+      if (x.balls !== y.balls) return 'That would change how many balls this innings has, which moves every ball after it. Change the later balls first, or undo back to this one.';
+      if (x.wkts !== y.wkts) return 'That would change the number of wickets in this innings, so nothing was changed.';
+    }
+    const wa = a.result ? a.result.winner : null, wb = b.result ? b.result.winner : null;
+    if (wa !== wb) return 'That would change who won the match, so nothing was changed.';
+    return null;
+  };
+  if ((mt = p.match(/^\/api\/matches\/([a-z0-9]{6,12})\/fix-ball$/)) && req.method === 'POST') {
+    const m = await store.get(mt[1]);
+    if (!m) return send(res, 404, { error: 'Match not found' });
+    if (!(await organiserOwnsMatch(req, m))) return send(res, 403, { error: 'Sign in as organiser on a device holding this tournament\'s saved access.' });
+    if (await orgResetBlocked(res)) return;
+    const body = await readBody(req, 2000);
+    const i = Number(body && body.i);
+    const events = m.events;
+    if (!Number.isInteger(i) || i < 0 || i >= events.length) return send(res, 400, { error: 'Pick a ball from the card first.' });
+    const target = events[i];
+    if (!target || target.t !== 'ball') return send(res, 400, { error: 'That is not a recorded ball.' });
+    const cancel = !!(body && body.cancel === true);
+    let fix;
+    if (cancel) {
+      let lastBall = -1;
+      for (let k = events.length - 1; k >= 0; k--) if (events[k] && events[k].t === 'ball') { lastBall = k; break; }
+      if (lastBall !== i) return send(res, 409, { error: 'There are balls after this one, so it can only be changed, not cancelled. Undo the later balls first.' });
+      fix = { t: 'fix', i, cancel: true, at: iso(), by: 'organiser' };
+    } else {
+      const r = Number(body && body.r);
+      if (!Number.isInteger(r) || r < 0 || r > 7) return send(res, 400, { error: 'Choose the right number of runs.' });
+      const x = body && body.x === undefined ? '' : String(body.x || '');
+      if (!['', 'wd', 'nb', 'b', 'lb'].includes(x)) return send(res, 400, { error: 'Choose the right kind of extra.' });
+      let w = null;
+      if (body && body.w && typeof body.w === 'object') {
+        const k = String(body.w.k || ''), who = String(body.w.who || '');
+        if (!['bowled', 'caught', 'lbw', 'stumped', 'runout', 'hitwicket', 'other'].includes(k)) return send(res, 400, { error: 'Choose how the batter got out.' });
+        if (who !== 's' && who !== 'n') return send(res, 400, { error: 'Choose which batter is out.' });
+        w = { k, who, f: engine.cleanName(body.w.f, 24) };
+      }
+      fix = { t: 'fix', i, ball: { r, x }, at: iso(), by: 'organiser' };
+      if (w) fix.ball.w = w;
+    }
+    let stA, stB;
+    try { stA = engine.replay(m.config, events); stB = engine.replay(m.config, events.concat([fix])); }
+    catch (e) { return send(res, 409, { error: 'That change would break the card, so nothing was changed.' }); }
+    if (!cancel) {
+      const problem = fixStructureProblem(stA, stB);
+      if (problem) return send(res, 409, { error: problem });
+    }
+    const beforeView = engine.view(m.config, events);
+    const afterView = engine.view(m.config, events.concat([fix]));
+    const beforeBall = (beforeView.innings.find((x) => (x.ballLog || []).some((b) => b.ev === i)) || { ballLog: [] }).ballLog.find((b) => b.ev === i) || null;
+    const overNo = beforeBall ? (beforeBall.ov + 1) : null;
+    const ballNo = beforeBall ? (beforeBall.lb || null) : null;
+    const preview = {
+      i, cancel,
+      where: (overNo ? 'Over ' + overNo + (ballNo ? ', ball ' + ballNo : '') : 'that ball'),
+      beforeLabel: ballLabel(target),
+      afterLabel: cancel ? 'Not bowled' : ballLabel(Object.assign({}, target, fix.ball || {})),
+      before: fixTotals(stA, m.config),
+      after: fixTotals(stB, m.config),
+    };
+    if (!(body && body.apply === true)) return send(res, 200, { ok: true, applied: false, rev: m.rev, preview });
+    if (body.expectRev !== undefined && Number(body.expectRev) !== m.rev) return send(res, 409, { error: 'This match changed on another device. Open it again and check before correcting.', rev: m.rev });
+    const next = events.concat([fix]);
+    if (next.length > 800) return send(res, 400, { error: 'This match is at its limit, so nothing was changed.' });
+    if (!(await store.update(m.id, next, m.rev))) return send(res, 409, { error: 'This match changed on another device. Open it again and check before correcting.' });
+    auditOrg('match_ball_corrected', { match: m.id, i, cancel });
+    const m2 = await store.get(m.id);
+    return send(res, 200, { ok: true, applied: true, rev: m2.rev, preview });
+  }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Unknown API' });
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   // ---------- one permanent viewer link ----------

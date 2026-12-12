@@ -202,7 +202,7 @@ function validate(cfg, st, ev) {
   return 'Unknown event';
 }
 
-function applyBall(cfg, st, ev) {
+function applyBall(cfg, st, ev, evIndex) {
   const inn = st.innings[st.cur];
   const x = ev.x || '', r = ev.r;
   const legal = x !== 'wd' && x !== 'nb';
@@ -215,7 +215,7 @@ function applyBall(cfg, st, ev) {
   const total = bat + extra;
   inn.runs += total; inn.curTotal += total;
   const sp = inn.striker;
-  const logRec = { ov: inn.overs.length, lb: inn.curLegal + (legal ? 1 : 0), bowler: inn.bowler, striker: sp, non: inn.non, r, x, bat, extra, total };
+  const logRec = { ov: inn.overs.length, lb: inn.curLegal + (legal ? 1 : 0), ev: Number.isInteger(evIndex) ? evIndex : null, bowler: inn.bowler, striker: sp, non: inn.non, r, x, bat, extra, total };
   if (x !== 'wd') inn.batters[sp].balls += 1;
   inn.batters[sp].runs += bat;
   if (bat === 4) inn.batters[sp].fours += 1;
@@ -268,8 +268,21 @@ function replay(cfg, events) {
   // only accepted on an empty innings, so the flag can never reinterpret recorded balls.
   const sides = {};
   for (const ev of events) if (ev && ev.t === 'sides' && Number.isInteger(ev.inn) && ev.inn >= 0) sides[ev.inn] = !sides[ev.inn];
+  // Corrections are read up front too. A correction never rewrites or deletes the ball it
+  // is about: {t:'fix', i:<event index>, ball:{...}} changes what that ball counts as, and
+  // {t:'fix', i, cancel:true} means that ball was never bowled. The original stays in the
+  // log, so the history is still complete and auditable.
+  const fixes = {};
+  for (let k = 0; k < events.length; k++) {
+    const f = events[k];
+    if (f && f.t === 'fix' && Number.isInteger(f.i) && f.i >= 0 && f.i < k) fixes[f.i] = f;
+  }
   const st = { innings: [mkInnings(cfg, 0, sides[0])], cur: 0, result: null, sides };
-  for (const ev of events) {
+  for (let idx = 0; idx < events.length; idx++) {
+    let ev = events[idx];
+    const fx = fixes[idx];
+    if (fx && fx.cancel) continue;
+    if (fx && fx.ball && ev && ev.t === 'ball') ev = Object.assign({}, ev, { r: fx.ball.r, x: fx.ball.x || '' }, fx.ball.w ? { w: fx.ball.w } : { w: undefined });
     const inn = st.innings[st.cur];
     if (ev.t === 'superOver') {
       const error = superStartError(cfg, st); if (error) throw new Error(error);
@@ -293,7 +306,7 @@ function replay(cfg, events) {
       // Firebase omits null object fields. A stored summary without winner is a tie.
       const winner=ev.winner==null?null:ev.winner;
       st.result={winner,text:winner===null?'Match tied':cfg.teams[winner].name+' won the match',summary:true};
-    } else if (ev.t === 'ball') applyBall(cfg, st, ev);
+    } else if (ev.t === 'ball') applyBall(cfg, st, ev, idx);
     else if (ev.t === 'end') {
       // flush a partial over into history so scorecards stay complete
       if (inn.cur.length) inn.overs.push({ bowler: inn.bowler, balls: inn.cur.slice(), partial: true });
@@ -324,7 +337,7 @@ function view(cfg, events) {
       yetToBat: (inn.summary?[]:bp).map((n, p) => ({ p, name: n })).filter((o) => !inn.batters[o.p].in && eligible.includes(o.p)),
       bowling: Object.keys(inn.bowlers).map(Number).map((p) => { const b = inn.bowlers[p]; return { p, name: wp[p], overs: oversText(b.balls), maidens: b.maidens, runs: b.runs, wkts: b.wkts, wd: b.wd, nb: b.nb, econ: b.balls ? +(b.runs * 6 / b.balls).toFixed(1) : 0, current: p === inn.bowler }; }),
       fow: inn.fow.map((f) => ({ ...f, name: bp[f.player] })),
-      ballLog: inn.log.map((l) => ({ ov: l.ov, lb: l.lb, bowler: wp[l.bowler], striker: l.striker == null ? null : bp[l.striker], non: l.non == null ? null : bp[l.non], x: l.x, r: l.r, bat: l.bat, extra: l.extra, total: l.total, tok: l.tok, out: l.w ? { k: l.w.k, who: bp[l.w.who], f: l.w.f, text: l.w.text } : null, runs: l.runs, wkts: l.wkts })),
+      ballLog: inn.log.map((l) => ({ ov: l.ov, lb: l.lb, ev: l.ev, bowler: wp[l.bowler], striker: l.striker == null ? null : bp[l.striker], non: l.non == null ? null : bp[l.non], x: l.x, r: l.r, bat: l.bat, extra: l.extra, total: l.total, tok: l.tok, out: l.w ? { k: l.w.k, who: bp[l.w.who], f: l.w.f, text: l.w.text } : null, runs: l.runs, wkts: l.wkts })),
       overHistory: inn.overs.map((o, i) => ({ n: i + 1, bowler: wp[o.bowler], balls: o.balls, runs: o.runs, partial: !!o.partial })),
       thisOver: inn.cur.slice(), curOverNo: inn.overs.length + 1,
       ballsLeft: maxBalls - inn.balls,
