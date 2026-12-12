@@ -2044,7 +2044,7 @@ else{
     (st.innings||[]).forEach(function(inn){
       var score=(inn.runs==='?'||inn.runs===undefined)?'—':(inn.runs+'/'+inn.wkts);
       var why=inn.summary?'This innings was entered as a final score, so its sides cannot be swapped here'
-        :(started(inn)?'This innings already has balls, so its sides cannot be swapped here':'');
+        :(started(inn)?'This innings has already started, so its sides cannot be swapped here. Use Undo in the scorer link first.':'');
       h+='<div style="padding:10px 0;border-top:1px solid #e5e0d8">'
         +'<b>'+esc(innLabel(inn))+'</b>'
         +'<div class="mut" style="font-size:12.5px;margin-top:2px">'+esc(inn.batName)+' batting · '+esc(inn.bowlName)+' bowling · '+esc(String(score))+(inn.overs&&inn.overs!=='?'?' ('+esc(inn.overs)+' ov)':'')+'</div>'
