@@ -1530,8 +1530,70 @@ function commentaryTab(){
   });
   return any?h:'<div class="mut" style="margin-top:14px">No balls bowled yet.</div>';
 }
+/* Compact glance block at the top of the Scorecard tab: the score once, the two batsmen,
+   the bowler's short figures and the last completed over. View only. */
+function glanceBlock(){
+  var live=function(x){return !!x&&!x.summary&&(x.balls>0||x.done||x.batting.length||(x.ballLog&&x.ballLog.length))};
+  var i=cur();
+  if(!live(i)){var pv=S.state.innings[S.state.cur-1];if(!live(pv))return '';i=pv}
+  var GOLD='#B98A2E',INK='#1B2430',MUT='#9A9282',FAINT='#8A8375',LINE='#E7DFCE';
+  var hr='<div style="height:0;border-top:1px solid '+LINE+';margin:14px 0"></div>';
+  var cap=function(t){return '<div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:'+GOLD+';margin:0 0 6px">'+t+'</div>'};
+  var row=function(name,val,on){
+    return '<div style="display:flex;align-items:baseline;padding:3px 0">'+
+      '<span style="width:12px;flex:none;display:flex;align-self:center">'+(on?'<i style="width:4px;height:4px;border-radius:50%;background:'+GOLD+';display:block"></i>':'')+'</span>'+
+      '<span style="font-size:15px;flex:1;color:'+INK+(on?';font-weight:700':'')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(name)+'</span>'+
+      '<span style="font-size:15px;flex:none;margin-left:10px;color:'+INK+';font-variant-numeric:tabular-nums">'+val+'</span></div>';
+  };
+  var h='<div style="padding:2px 2px 6px">';
+  var meta=[esc(i.overs)+' ov'];
+  if(i.rr!=null)meta.push('RR '+i.rr.toFixed(2));
+  h+='<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">'+
+     '<div style="font-size:15px;font-weight:700;color:'+INK+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(i.batName)+'</div>'+
+     '<div style="display:flex;align-items:baseline;gap:8px;flex:none">'+
+     '<span style="font-size:30px;font-weight:700;color:'+GOLD+';line-height:1">'+i.runs+'/'+i.wkts+'</span>'+
+     meta.map(function(m){return '<span style="font-size:10.5px;color:'+MUT+';white-space:nowrap">'+m+'</span>'}).join('')+
+     '</div></div>'+
+     '<div style="font-size:12.5px;color:'+FAINT+';margin-top:5px">vs '+esc(i.bowlName)+'</div>';
+  var byP={};i.batting.forEach(function(b){byP[b.p]=b});
+  var pair=[];
+  if(i.striker!=null&&byP[i.striker])pair.push({b:byP[i.striker],on:!i.done});
+  if(i.non!=null&&byP[i.non]&&(!pair[0]||byP[i.non]!==pair[0].b))pair.push({b:byP[i.non],on:false});
+  if(pair.length<2){
+    var used=pair.map(function(x){return x.b.p});
+    var rest=i.batting.filter(function(b){return used.indexOf(b.p)<0});
+    var nu=rest.filter(function(b){return b.notOut});
+    (nu.length?nu:rest).slice(-(2-pair.length)).forEach(function(b){pair.push({b:b,on:false})});
+  }
+  var bats='';pair.forEach(function(x){bats+=row(x.b.name,x.b.runs+' <em style="font-style:normal;color:'+FAINT+';font-size:13px">('+x.b.balls+')</em>',x.on)});
+  var bw=i.bowling.filter(function(b){return b.current})[0];
+  if(!bw&&i.bowler!=null&&i.players&&i.players.bowl)bw={name:i.players.bowl[i.bowler],overs:'0',maidens:0,runs:0,wkts:0};
+  if(!bw&&i.lastBowler!=null)bw=i.bowling.filter(function(b){return b.p===i.lastBowler})[0];
+  if(!bw)bw=i.bowling[i.bowling.length-1];
+  var hs=i.overHistory||[],oh=null,k;
+  for(k=hs.length-1;k>=0;k--){if(!hs[k].partial&&hs[k].balls&&hs[k].balls.length){oh=hs[k];break}}
+  var ca=oh?oh.balls:(i.thisOver||[]);
+  if(!ca.length)for(k=hs.length-1;k>=0;k--){if(hs[k].balls&&hs[k].balls.length){oh=hs[k];ca=hs[k].balls;break}}
+  var over='';
+  if(ca.length){
+    var lbl=oh?('Over '+oh.n):(i.curOverNo?('Over '+i.curOverNo):'This over');
+    var who=oh&&oh.bowler?oh.bowler:(bw?bw.name:'');
+    over='<div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:'+GOLD+';margin-bottom:9px">'+esc(lbl)+(who?'<span style="margin:0 6px;color:#CFC6B2">·</span>'+esc(who):'')+((oh&&oh.runs!=null)?'<span style="margin-left:6px;color:'+MUT+';letter-spacing:0">'+oh.runs+'</span>':'')+'</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:3px">'+ca.map(function(t){
+        var bg='#F1EADC',fg='#3A424E',ex='';
+        if(t==='0')fg='#8A8375';
+        else if(/Wd|Nb|B$|Lb$/.test(t)){bg='#EDE6D8';fg='#7C7466'}
+        else if(/W$/.test(t)){bg='#FAF6EE';ex=';border:1px solid #C9BFA9;font-weight:700'}
+        return '<span style="min-width:20px;height:22px;padding:0 3px;border-radius:6px;background:'+bg+';color:'+fg+';font-size:10px;display:inline-flex;align-items:center;justify-content:center'+ex+'">'+esc(t)+'</span>';
+      }).join('')+'</div>';
+  }
+  h+=hr+(bats?cap('Batsmen')+bats:'');
+  if(bw)h+=hr+cap('Bowler')+row(bw.name,bw.overs+'-'+bw.maidens+'-'+bw.runs+'-'+bw.wkts,false);
+  if(over)h+=hr+over;
+  return h+'</div>';
+}
 function scorecardTab(){
-  var h='';
+  var h=glanceBlock();
   S.state.innings.forEach(function(i,n){
     if(!i.batting.length&&n>S.state.cur)return;
     if(i.summary){h+='<h1>'+esc(inningsLabel(i))+' · '+scoreTeamLink(i.batName)+' · '+i.runs+'/'+i.wkts+' ('+i.overs+' ov)</h1><div class="card">Final innings summary. Individual balls, batting, bowling and extras were not recorded.</div>';return;}
