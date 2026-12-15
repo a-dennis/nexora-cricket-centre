@@ -359,6 +359,7 @@ label,.sub,.rolepane{color:#887655}.card:before{background:linear-gradient(90deg
 .stick .mrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .stick .mrow b{color:#5b4519;font-size:14px;font-weight:800;letter-spacing:.01em}
 .stick .msub{color:#8a6f3c;font-size:10.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stick .mupd{color:#9a9282;font-size:10.5px;margin-top:1px;line-height:1.25}
 .stick .tabs{margin:6px 0 0}
 body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;border-bottom-color:transparent;border-radius:9px;font-weight:800;box-shadow:0 3px 10px #8a6a1f33}
 /* Innings bar and tighter rows */
@@ -1273,13 +1274,26 @@ function showTour(j){
 function loadT(first){
   if(document.hidden&&!first)return;
   var ownK=tList().filter(function(t){return t.id===id})[0];
-  api('GET','/api/tournaments/'+id,null,ownK?ownK.key:null).then(function(r){
+  return api('GET','/api/tournaments/'+id,null,ownK?ownK.key:null).then(function(r){
     if(!r.ok){err=r.j.error||'Error';if(!T)renderT();return}
     err=null;var sig=JSON.stringify(r.j);if(T&&T._sig===sig)return;T=r.j;T._sig=sig;
     if(T&&T.name&&!tList().some(function(t){return t.id===id}))vSave({id:id,name:T.name});
     if(!ym){var ds=T.matches.map(function(m){return m.date}).filter(Boolean).sort();var last=ds.length?ds[ds.length-1]:todayStr();ym=last.slice(0,7);if(ds.length&&selDay===null)selDay=last}
     renderT();
   }).catch(function(){if(!T){err='No connection';renderT()}});
+}
+/* Calendar freshness: a viewer watching a live match needs the card to keep up, so the
+   calendar asks again every 5 s while any match in this tournament is live, and every
+   15 s otherwise. Same request as before, only the gap changes. */
+var tPollTimer=null;
+function tPollDelay(){var live=!!(T&&T.matches&&T.matches.some(function(m){return m.status==='live'}));return live?5000:15000}
+function tPollStart(){
+  clearTimeout(tPollTimer);
+  tPollTimer=setTimeout(function(){
+    if(document.hidden){tPollStart();return}
+    var p=loadT();
+    if(p&&p.then)p.then(tPollStart,tPollStart);else tPollStart();
+  },tPollDelay());
 }
 function shiftMonth(d){var p=ym.split('-'),y=+p[0],m=+p[1]-1+d;y+=Math.floor(m/12);m=((m%12)+12)%12;ym=y+'-'+pad2(m+1);selDay=null;renderT()}
 function teamNameLink(name,ref){return ref?'<a style="color:inherit;text-decoration:underline" href="/t/'+esc(ref.tournamentId)+'?roster=1&amp;team='+esc(ref.id)+'">'+esc(name)+'</a>':esc(name)}
@@ -1633,7 +1647,7 @@ function oversTab(){
 }
 function tabsHtml(){var st=S.state,c=S.config;
   var pill=st.result?'<span class="stp fin">RESULT</span>':(st.innings.some(function(i){return (i.balls>0||i.summary||i.done||i.batting.length)})?'<span class="stp lv"><i></i>LIVE</span>':'<span class="stp">UPCOMING</span>');
-  return '<div class="stick"><div class="mhead"><div class="mrow"><b>'+esc(c.title)+'</b>'+pill+'</div><div class="msub">'+esc(c.teams[0].name)+' v '+esc(c.teams[1].name)+' · '+c.overs+' overs a side'+(c.date?' · '+esc(niceDate(c.date)):'')+'</div></div>'+mini()+'<div class="tabs">'+[['live','Live'],['card','Scorecard'],['comm','Commentary'],['overs','Overs']].map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div>'}
+  return '<div class="stick"><div class="mhead"><div class="mrow"><b>'+esc(c.title)+'</b>'+pill+'</div><div class="msub">'+esc(c.teams[0].name)+' v '+esc(c.teams[1].name)+' · '+c.overs+' overs a side'+(c.date?' · '+esc(niceDate(c.date)):'')+'</div><div class="mupd"><span id="upd"></span></div></div>'+mini()+'<div class="tabs">'+[['live','Live'],['card','Scorecard'],['comm','Commentary'],['overs','Overs']].map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div>'}
 function viewerBody(){return tab==='live'?liveTab():tab==='card'?scorecardTab():tab==='comm'?commentaryTab():oversTab()}
 
 function render(){
@@ -2007,7 +2021,7 @@ else if(mode==='t'&&new URLSearchParams(location.search).get('roster')==='1'){ro
 else if(mode==='t'){
   var om=location.hash.match(/o=([A-Za-z0-9]+)/);
   if(om){history.replaceState(null,'',location.pathname);fetch('/api/tournaments/'+id).then(function(r){return r.json()}).then(function(j){if(j&&j.name){tSave({id:id,name:j.name,key:om[1]});renderT()}})}
-  renderT();loadT(true);keyboxLoad().then(function(ok){if(ok)renderT()});setInterval(loadT,15000);
+  renderT();loadT(true);keyboxLoad().then(function(ok){if(ok)renderT()});tPollStart();
   fbLive('tournaments/'+id,function(){loadT()});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)loadT()});
 }
