@@ -370,6 +370,29 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
 
 .simple-watch b{font-size:23px;color:#8a6524;font-weight:800;line-height:1}
 .simple-watch .simple-watch-s{color:#9c8a68}
+/* ---------- four / six / wicket celebration ----------
+   A burst on the score line, once per event, out of the layout flow so nothing moves.
+   With reduced motion the app's own rule stops every animation, so the word just
+   appears for a second and the ring and sparks are not drawn at all. */
+#celburst{position:fixed;left:0;top:0;width:0;height:0;z-index:9999;pointer-events:none}
+#celburst .celglow{position:absolute;left:0;top:0;width:210px;height:210px;margin:-105px 0 0 -105px;border-radius:50%;background:radial-gradient(circle,#ffd16699,#ffd16600 70%);opacity:0;animation:celGlow .9s ease-out forwards}
+#celburst .celring{position:absolute;left:0;top:0;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:3px solid #ffcf5c;opacity:0;animation:celRing .9s cubic-bezier(.2,.7,.3,1) forwards}
+#celburst .celring.r2{animation-delay:.09s;border-width:2px}
+#celburst .cellabel{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:900 24px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:2px;color:#6b4100;background:linear-gradient(180deg,#ffe9a8,#ffcf5c);padding:9px 18px;border-radius:999px;box-shadow:0 8px 24px #ffcf5c66;white-space:nowrap;animation:celLabel 1.05s cubic-bezier(.2,.8,.3,1) forwards}
+#celburst .celspark{position:absolute;left:0;top:0;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:#ffd166;opacity:0;animation:celSpark .8s ease-out forwards}
+#celburst.cel-four .celring{width:84px;height:84px;margin:-42px 0 0 -42px}
+#celburst.cel-four .cellabel{font-size:21px;padding:8px 15px}
+#celburst.cel-six .cellabel{font-size:27px}
+#celburst.cel-wicket .celring{border-color:#ff5470}
+#celburst.cel-wicket .celglow{background:radial-gradient(circle,#ff547099,#ff547000 70%)}
+#celburst.cel-wicket .cellabel{color:#fff;background:linear-gradient(180deg,#ff5470,#c81e3c);box-shadow:0 8px 24px #ff547066}
+@keyframes celGlow{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.45);opacity:0}}
+@keyframes celRing{0%{transform:scale(.3);opacity:.95}70%{opacity:.3}100%{transform:scale(1.8);opacity:0}}
+@keyframes celLabel{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}45%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@keyframes celSpark{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(var(--d)) scale(.35)}}
+@media (prefers-reduced-motion:reduce){
+  #celburst .celglow,#celburst .celring,#celburst .celspark{display:none}
+}
 </style></head><body>
 <div class="wrap" id="app"></div>
 <script>
@@ -1275,12 +1298,13 @@ function loadT(first){
   if(document.hidden&&!first)return;
   var ownK=tList().filter(function(t){return t.id===id})[0];
   return api('GET','/api/tournaments/'+id,null,ownK?ownK.key:null).then(function(r){
-    if(!r.ok){err=r.j.error||'Error';if(!T)renderT();return}
+    if(!r.ok){err=r.j.error||'Error';if(!T||tSnapShown)renderT();return}
     err=null;var sig=JSON.stringify(r.j);if(T&&T._sig===sig)return;T=r.j;T._sig=sig;
     if(T&&T.name&&!tList().some(function(t){return t.id===id}))vSave({id:id,name:T.name});
     if(!ym){var ds=T.matches.map(function(m){return m.date}).filter(Boolean).sort();var last=ds.length?ds[ds.length-1]:todayStr();ym=last.slice(0,7);if(ds.length&&selDay===null)selDay=last}
+    tSnapShown=false;tSnapSave();
     renderT();
-  }).catch(function(){if(!T){err='No connection';renderT()}});
+  }).catch(function(){err=err||'No connection';if(!T||tSnapShown)renderT()});
 }
 /* Calendar freshness: a viewer watching a live match needs the card to keep up, so the
    calendar asks again every 5 s while any match in this tournament is live, and every
@@ -1295,7 +1319,7 @@ function tPollStart(){
     if(p&&p.then)p.then(tPollStart,tPollStart);else tPollStart();
   },tPollDelay());
 }
-function shiftMonth(d){var p=ym.split('-'),y=+p[0],m=+p[1]-1+d;y+=Math.floor(m/12);m=((m%12)+12)%12;ym=y+'-'+pad2(m+1);selDay=null;renderT()}
+function shiftMonth(d){if(!ym)ym=(selDay?selDay.slice(0,7):todayStr().slice(0,7));var p=ym.split('-'),y=+p[0],m=+p[1]-1+d;y+=Math.floor(m/12);m=((m%12)+12)%12;ym=y+'-'+pad2(m+1);selDay=null;renderT()}
 function teamNameLink(name,ref){return ref?'<a style="color:inherit;text-decoration:underline" href="/t/'+esc(ref.tournamentId)+'?roster=1&amp;team='+esc(ref.id)+'">'+esc(name)+'</a>':esc(name)}
 function scoreTeamLink(name){var ix=S.config.teams.findIndex(function(t){return t.name===name});return teamNameLink(name,ix>=0&&S.teamRefs?S.teamRefs[ix]:null)}
 function matchCard(m){
@@ -1303,24 +1327,47 @@ function matchCard(m){
   var rows=m.innings.length?m.innings.map(function(i){return '<div class="mrow"><span class="team"><em class="lg l'+(m.teams[0]===i.team?0:1)+'">'+esc(ini(i.team))+'</em><span>'+teamNameLink(i.team,m.teamRefs&&m.teamRefs[m.teams.indexOf(i.team)])+'</span></span><b>'+i.runs+'/'+i.wkts+' <small class="mut">('+esc(i.overs)+')'+(i.superOver?' · SO '+i.superOver:'')+'</small></b></div>'}).join(''):'<div class="mrow"><span class="team"><em class="lg l0">'+esc(ini(m.teams[0]))+'</em><span>'+teamNameLink(m.teams[0],m.teamRefs&&m.teamRefs[0])+'</span></span></div><div class="mrow"><span class="team"><em class="lg l1">'+esc(ini(m.teams[1]))+'</em><span>'+teamNameLink(m.teams[1],m.teamRefs&&m.teamRefs[1])+'</span></span></div>';
   return '<div class="mc '+(m.status==='live'?'liv':m.status==='done'?'don':'')+'"><div class="row mtop"><a class="mut" href="/m/'+esc(m.id)+'">'+esc(m.title)+(m.date?' · '+esc(niceDate(m.date)):'')+'</a>'+st+'</div>'+rows+(m.result?'<div class="stl win" style="margin-top:8px">'+esc(m.result)+'</div>':'')+'</div>';
 }
+/* ---------- instant calendar ----------
+   The calendar used to show a full-screen "Loading calendar..." until the tournament
+   data arrived. Now the month grid paints straight away, and a device that has opened
+   this calendar before paints the last saved copy straight away too, under a note that
+   says it is the saved copy until the fresh scores arrive. A saved copy is real data,
+   never invented; a failure is shown as a failure, not as a current score. */
+var tSnapShown=false, tSnapAt=0;
+function tSnapKey(){return 'tcal_'+id}
+function snapClock(){var d=new Date(tSnapAt||Date.now()),n=new Date(),hm=pad2(d.getHours())+':'+pad2(d.getMinutes());if(d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate())return hm;return d.getDate()+' '+MON[d.getMonth()]+' at '+hm}
+function tSnapSave(){
+  try{
+    if(!T||!T.matches)return;
+    var slim={name:T.name,matches:T.matches,teams:T.teams,listed:T.listed,at:Date.now(),ym:ym,selDay:selDay};
+    localStorage.setItem(tSnapKey(),JSON.stringify(slim));
+  }catch(e){}
+}
+function tSnapLoad(){
+  try{var j=JSON.parse(localStorage.getItem(tSnapKey())||'null');if(j&&j.name&&j.matches&&j.matches.length)return j}catch(e){}
+  return null;
+}
 function renderT(){
-  if(!T){app.innerHTML='<div class="top"><b class="brand"><i class="mark"></i>KCL (KPD Cricket League)</b><span></span></div>'+(err?'<div class="warn" style="margin-top:30px">'+esc(err)+'</div>':'<div class="mut" style="margin-top:40px;text-align:center">Loading calendar...<br>The free server may take up to a minute to wake up.</div>')+FOOT;return}
-  var by={};T.matches.forEach(function(m){if(m.date)(by[m.date]=by[m.date]||[]).push(m)});
-  var p=ym.split('-'),y=+p[0],mo=+p[1]-1,first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate(),today=todayStr();
-  var h='<div class="top"><b class="brand"><i class="mark"></i>KCL (KPD Cricket League)</b><span></span></div><div class="hero wide"><h2 class="fire">'+esc(T.name)+'</h2><p>Pick a date to see its match scores.</p></div>';
-  h+='<a class="btn sec" style="display:block;text-align:center;text-decoration:none" href="/t/'+id+'?teams=1">Teams &amp; players</a>';
+  var have=!!T;
+  var by={};if(have&&T.matches)T.matches.forEach(function(m){if(m.date)(by[m.date]=by[m.date]||[]).push(m)});
+  var ymu=ym||(selDay?selDay.slice(0,7):todayStr().slice(0,7));
+  var p=ymu.split('-'),y=+p[0],mo=+p[1]-1,first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate(),today=todayStr();
+  var h='<div class="top"><b class="brand"><i class="mark"></i>KCL (KPD Cricket League)</b><span></span></div><div class="hero wide"><h2 class="fire">'+esc(have?T.name:'Tournament calendar')+'</h2><p>'+(have?'Pick a date to see its match scores.':'Loading the matches.')+'</p></div>';
+  if(have)h+='<a class="btn sec" style="display:block;text-align:center;text-decoration:none" href="/t/'+id+'?teams=1">Teams &amp; players</a>';
+  if(tSnapShown)h+='<div class="mut" style="font-size:12.5px;margin:2px 0 12px">'+(err?'No connection. Showing the copy saved at '+snapClock()+'. Scores may be out of date.':'Showing the copy saved at '+snapClock()+'. Checking for the latest scores.')+'</div>';
   var ownL=tList().filter(function(t){return t.id===id})[0];
-  var sessOwn=!ownL&&T.pendingTeams!==undefined;
+  var sessOwn=have&&!ownL&&T.pendingTeams!==undefined;
   h+='<div class="tcal"><div class="tl"><div class="card"><div class="row" style="margin-bottom:10px"><button class="nav" id="pm" aria-label="Previous month">‹</button><b style="font-size:17px">'+MON[mo]+' '+y+'</b><button class="nav" id="nm" aria-label="Next month">›</button></div><div class="cal">';
   ['S','M','T','W','T','F','S'].forEach(function(d){h+='<div class="dow">'+d+'</div>'});
   for(var i=0;i<first;i++)h+='<div></div>';
   for(var d=1;d<=dim;d++){var ds=y+'-'+pad2(mo+1)+'-'+pad2(d),n=(by[ds]||[]).length;
     h+='<button class="day'+(n?' has':'')+(ds===selDay?' sel':'')+(ds===today?' today':'')+'" data-d="'+ds+'" aria-label="'+d+' '+MON[mo]+(n?', '+n+' match'+(n>1?'es':''):'')+'">'+d+(n?'<i>'+n+'</i>':'')+'</button>'}
   h+='</div></div></div><div class="tr">';
-  var list=selDay?(by[selDay]||[]):null,own=tList().filter(function(t){return t.id===id})[0];var manage=own||sessOwn;
-  if(selDay){h+='<h1>'+niceDate(selDay)+'</h1>'+(list.length?list.map(matchCard).join(''):'<div class="card mut">No matches on this date.</div>')}
-  else{var mm2=T.matches.filter(function(m){return m.date&&m.date.slice(0,7)===ym}).sort(function(a,b){return a.date<b.date?1:-1});h+='<h1>'+MON[mo]+' '+y+'</h1>'+(mm2.length?mm2.map(matchCard).join(''):'<div class="card mut">No matches this month.</div>')}
-  if(T.teams&&T.teams.length){h+='<h1>Teams</h1>'+T.teams.map(function(tm){return '<div class="card"><b>'+esc(tm.name)+'</b><div class="mut" style="margin-top:4px">'+tm.players.map(esc).join(', ')+'</div></div>'}).join('')}
+  var list=selDay?(by[selDay]||[]):null,own=tList().filter(function(t){return t.id===id})[0];var manage=(own||sessOwn)&&!tSnapShown;
+  if(!have){h+='<div class="card mut">'+(selDay?'Loading the matches for '+niceDate(selDay)+'.<br>':'')+'The free server may take up to a minute to wake up.</div>';if(err)h+='<div class="warn" style="margin-top:10px">'+esc(err)+'</div>'}
+  else if(selDay){h+='<h1>'+niceDate(selDay)+'</h1>'+(list.length?list.map(matchCard).join(''):'<div class="card mut">No matches on this date.</div>')}
+  else{var mm2=T.matches.filter(function(m){return m.date&&m.date.slice(0,7)===ymu}).sort(function(a,b){return a.date<b.date?1:-1});h+='<h1>'+MON[mo]+' '+y+'</h1>'+(mm2.length?mm2.map(matchCard).join(''):'<div class="card mut">No matches this month.</div>')}
+  if(have&&T.teams&&T.teams.length){h+='<h1>Teams</h1>'+T.teams.map(function(tm){return '<div class="card"><b>'+esc(tm.name)+'</b><div class="mut" style="margin-top:4px">'+tm.players.map(esc).join(', ')+'</div></div>'}).join('')}
   if(manage){
     h+='<h1>Team registrations</h1><div class="card"><div class="mut">Share one link with all team captains. Each captain enters their team name and players. You approve a team before it shows in the app.</div>';
     if(T.registration==='open'&&!(own&&own.regKey)&&!(orgKeybox&&orgKeybox.captain[id]))h+='<div class="mut" style="margin-top:8px">Registration is open. Sign in once on the Organiser tab of the home page to load the link here, or make a new one.</div>';
@@ -1398,12 +1445,50 @@ function showCreated(j){
 }
 
 /* ---------- MATCH ---------- */
+/* ---------- four / six / wicket celebration ----------
+   Fires only when a new ball arrives whose result is a four, a six or a wicket.
+   A poll that returns the same revision never reaches here, and a page that is
+   opened mid-match celebrates nothing: the first ball it sees is only remembered. */
+var celSeen=null,celTimer=null;
+function celBallOf(st){
+  try{var cur=st.state.innings[st.state.cur];if(!cur||!cur.ballLog||!cur.ballLog.length)return null;
+    var L=cur.ballLog[cur.ballLog.length-1];return {inn:st.state.cur,ev:L.ev,tok:L.tok,out:L.out}}catch(e){return null}
+}
+function celWatch(){
+  var b=celBallOf(S);if(!b)return;
+  var prev=celSeen;celSeen=b;
+  if(!prev)return;
+  if(b.inn===prev.inn&&b.ev===prev.ev)return;
+  if(b.tok==='6')celFire('six');
+  else if(b.tok==='4')celFire('four');
+  else if(b.tok==='W'||b.out)celFire('wicket');
+}
+function celFire(kind){
+  try{
+    var card=document.querySelector('.hero2');if(!card)return;
+    var r=card.getBoundingClientRect();
+    if(r.bottom<50||r.top>window.innerHeight-50)return;
+    var el=document.getElementById('celburst');
+    if(!el){el=document.createElement('div');el.id='celburst';document.body.appendChild(el)}
+    el.style.left=Math.round(r.left+r.width/2)+'px';
+    el.style.top=Math.round(r.top+Math.min(r.height*0.45,150))+'px';
+    el.className='cel cel-'+kind;
+    var h='<span class="celglow"></span><span class="celring"></span><b class="cellabel">'+(kind==='six'?'SIX!':kind==='four'?'FOUR!':'WICKET!')+'</b>';
+    if(kind==='six'){
+      h+='<span class="celring r2"></span>';
+      for(var k=0;k<10;k++){h+='<span class="celspark" style="--a:'+(k*36)+'deg;--d:'+(54+(k%3)*16)+'px;animation-delay:'+((k%4)*40)+'ms"></span>'}
+    }
+    el.innerHTML=h;
+    clearTimeout(celTimer);
+    celTimer=setTimeout(function(){el.className='cel';el.innerHTML=''},1250);
+  }catch(e){}
+}
 function load(first){
   if(document.hidden&&!first)return;
   api('GET','/api/matches/'+id+(S&&!first?'?rev='+S.rev:'')).then(function(r){
     if(!r.ok){err=r.j.error||'Error';if(!S)render();return}
     err=null;lastOk=Date.now();
-    if(!r.j.unchanged){if(!r.j.teamRefs&&S&&S.teamRefs)r.j.teamRefs=S.teamRefs;S=r.j;if(S&&S.canScore===undefined)S.canScore=false;if(!sheetOpenLock())render()}else if(mode==='m'||mode==='s')tickLabel();
+    if(!r.j.unchanged){if(!r.j.teamRefs&&S&&S.teamRefs)r.j.teamRefs=S.teamRefs;S=r.j;if(S&&S.canScore===undefined)S.canScore=false;if(!sheetOpenLock())render();celWatch()}else if(mode==='m'||mode==='s')tickLabel();
     if(mode==='s'&&S&&!fbSub){fbSub=true;fbLive(S.config&&S.config.tid?('tournaments/'+S.config.tid+'/matches/'+id):('practice/'+id),function(){load()})}
 
   }).catch(function(){err='Offline, retrying...';tickLabel()});
@@ -2002,6 +2087,7 @@ else if(mode==='t'&&new URLSearchParams(location.search).get('roster')==='1'){ro
 else if(mode==='t'){
   var om=location.hash.match(/o=([A-Za-z0-9]+)/);
   if(om){history.replaceState(null,'',location.pathname);fetch('/api/tournaments/'+id).then(function(r){return r.json()}).then(function(j){if(j&&j.name){tSave({id:id,name:j.name,key:om[1]});renderT()}})}
+  if(!T){var sn=tSnapLoad();if(sn){T={name:sn.name,matches:sn.matches,teams:sn.teams,listed:sn.listed};tSnapShown=true;tSnapAt=sn.at||0;if(!ym&&sn.ym)ym=sn.ym;if(selDay===null&&sn.selDay)selDay=sn.selDay}}
   renderT();loadT(true);keyboxLoad().then(function(ok){if(ok)renderT()});tPollStart();
   fbLive('tournaments/'+id,function(){loadT()});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)loadT()});
