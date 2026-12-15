@@ -371,24 +371,25 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
 .simple-watch b{font-size:23px;color:#8a6524;font-weight:800;line-height:1}
 .simple-watch .simple-watch-s{color:#9c8a68}
 /* ---------- four / six / wicket celebration ----------
-   A burst on the score line, once per event, out of the layout flow so nothing moves.
-   With reduced motion the app's own rule stops every animation, so the word just
-   appears for a second and the ring and sparks are not drawn at all. */
-#celburst{position:fixed;left:0;top:0;width:0;height:0;z-index:9999;pointer-events:none}
-#celburst .celglow{position:absolute;left:0;top:0;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,#ffd16699,#ffd16600 70%);opacity:0;animation:celGlow .9s ease-out forwards}
-#celburst .celring{position:absolute;left:0;top:0;width:160px;height:160px;margin:-80px 0 0 -80px;border-radius:50%;border:4px solid #ffcf5c;opacity:0;animation:celRing .9s cubic-bezier(.2,.7,.3,1) forwards}
-#celburst .celring.r2{animation-delay:.09s;border-width:3px}
-#celburst .cellabel{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:900 30px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:2.5px;color:#6b4100;background:linear-gradient(180deg,#ffe9a8,#ffcf5c);padding:12px 22px;border-radius:999px;box-shadow:0 8px 24px #ffcf5c66;white-space:nowrap;animation:celLabel 1.05s cubic-bezier(.2,.8,.3,1) forwards}
-#celburst .celspark{position:absolute;left:0;top:0;width:11px;height:11px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffd166;opacity:0;animation:celSpark .8s ease-out forwards}
-#celburst.cel-four .celring{width:118px;height:118px;margin:-59px 0 0 -59px}
-#celburst.cel-four .cellabel{font-size:26px;padding:10px 18px}
-#celburst.cel-six .cellabel{font-size:35px}
+   A burst over the whole screen, once per event, in its own fixed layer so the page
+   under it never moves and never scrolls. With reduced motion the app's own rule stops
+   every animation and the ring, glow and sparks are not drawn at all, so the word
+   simply appears for about two seconds. */
+#celburst{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;pointer-events:none;overflow:hidden}
+#celburst .celglow{position:absolute;left:50%;top:50%;width:150vmin;height:150vmin;margin:-75vmin 0 0 -75vmin;border-radius:50%;background:radial-gradient(circle,#ffd166bb,#ffd16633 45%,#ffd16600 72%);opacity:0;animation:celGlow 1.8s ease-out forwards}
+#celburst .celring{position:absolute;left:50%;top:50%;width:52vmin;height:52vmin;margin:-26vmin 0 0 -26vmin;border-radius:50%;border:1.3vmin solid #ffcf5c;opacity:0;animation:celRing 1.7s cubic-bezier(.2,.7,.3,1) forwards}
+#celburst .celring.r2{animation-delay:.16s;border-width:.7vmin}
+#celburst .cellabel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-weight:900;line-height:1;font-size:clamp(30px,min(14vmin,12vw),125px);letter-spacing:.04em;color:#6b4100;background:linear-gradient(180deg,#ffe9a8,#ffcf5c);padding:.14em .3em;border-radius:999px;box-shadow:0 16px 60px #ffcf5c88;white-space:nowrap;animation:celLabel 2s cubic-bezier(.2,.8,.3,1) forwards}
+#celburst .celspark{position:absolute;left:50%;top:50%;width:2.2vmin;height:2.2vmin;margin:-1.1vmin 0 0 -1.1vmin;border-radius:50%;background:#ffd166;box-shadow:0 0 2vmin #ffd166;opacity:0;animation:celSpark 1.3s ease-out forwards}
+#celburst.cel-four .celring{width:36vmin;height:36vmin;margin:-18vmin 0 0 -18vmin;border-width:1vmin}
+#celburst.cel-four .cellabel{font-size:clamp(34px,11vmin,95px)}
+#celburst.cel-six .cellabel{font-size:clamp(50px,18vmin,200px)}
+#celburst.cel-wicket .celglow{background:radial-gradient(circle,#ff5470cc,#ff547033 45%,#ff547000 72%)}
 #celburst.cel-wicket .celring{border-color:#ff5470}
-#celburst.cel-wicket .celglow{background:radial-gradient(circle,#ff547099,#ff547000 70%)}
-#celburst.cel-wicket .cellabel{color:#fff;background:linear-gradient(180deg,#ff5470,#c81e3c);box-shadow:0 8px 24px #ff547066}
-@keyframes celGlow{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.45);opacity:0}}
-@keyframes celRing{0%{transform:scale(.3);opacity:.95}70%{opacity:.3}100%{transform:scale(1.8);opacity:0}}
-@keyframes celLabel{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}45%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+#celburst.cel-wicket .cellabel{color:#fff;background:linear-gradient(180deg,#ff5470,#c81e3c);box-shadow:0 16px 60px #ff547088}
+@keyframes celGlow{0%{transform:scale(.4);opacity:.95}100%{transform:scale(1.15);opacity:0}}
+@keyframes celRing{0%{transform:scale(.28);opacity:.95}70%{opacity:.3}100%{transform:scale(1.85);opacity:0}}
+@keyframes celLabel{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}45%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 @keyframes celSpark{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(var(--d)) scale(.35)}}
 @media (prefers-reduced-motion:reduce){
   #celburst .celglow,#celburst .celring,#celburst .celspark{display:none}
@@ -1465,22 +1466,17 @@ function celWatch(){
 }
 function celFire(kind){
   try{
-    var card=document.querySelector('.hero2');if(!card)return;
-    var r=card.getBoundingClientRect();
-    if(r.bottom<50||r.top>window.innerHeight-50)return;
     var el=document.getElementById('celburst');
     if(!el){el=document.createElement('div');el.id='celburst';document.body.appendChild(el)}
-    el.style.left=Math.round(r.left+r.width/2)+'px';
-    el.style.top=Math.round(r.top+Math.min(r.height*0.45,150))+'px';
     el.className='cel cel-'+kind;
     var h='<span class="celglow"></span><span class="celring"></span><b class="cellabel">'+(kind==='six'?'SIX!':kind==='four'?'FOUR!':'WICKET!')+'</b>';
     if(kind==='six'){
       h+='<span class="celring r2"></span>';
-      for(var k=0;k<10;k++){h+='<span class="celspark" style="--a:'+(k*36)+'deg;--d:'+(78+(k%3)*22)+'px;animation-delay:'+((k%4)*40)+'ms"></span>'}
+      for(var k=0;k<14;k++){h+='<span class="celspark" style="--a:'+(k*25.7)+'deg;--d:'+(34+(k%4)*9)+'vmin;animation-delay:'+((k%5)*35)+'ms"></span>'}
     }
     el.innerHTML=h;
     clearTimeout(celTimer);
-    celTimer=setTimeout(function(){el.className='cel';el.innerHTML=''},1250);
+    celTimer=setTimeout(function(){el.className='cel';el.innerHTML=''},2300);
   }catch(e){}
 }
 function load(first){
