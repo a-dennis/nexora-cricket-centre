@@ -481,6 +481,57 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
   .kcl-long{display:none}
   .kcl-short{display:inline}
 }
+/* Denny, 8:55 PM: the phone page was still long because of the air between the blocks,
+   not because of what is on it. Same words, same tables, tighter rhythm. Above 767
+   nothing here applies, so the desktop he approved is untouched. */
+@media(max-width:767px){
+  .mk-grid{gap:8px}
+  .dsk .dl h1{font-size:10px;letter-spacing:.09em;margin:8px 0 2px}
+  .dsk .dl h1.innbar{margin:8px 0 2px;padding:4px 8px;font-size:11px;border-radius:8px}
+  .dsk .dl h1.innbar span{font-size:11px}
+  .dsk .dl .card{padding:8px 10px!important;margin-bottom:6px!important;border-radius:12px}
+  .dsk .dl .card.hero2{padding:6px 10px 10px!important}
+  .dsk .dl .tbl td,.dsk .dl .tbl th{padding:3px 2px!important;font-size:12px}
+  .dsk .dl .tbl th{font-size:9.5px}
+  .dsk .dl .tbl .sub{font-size:9.5px;line-height:1.2;margin-top:0}
+  .dsk .dl .card>div.sub{padding:2px 0 4px!important}
+  .dsk .dl>.sub{margin:2px 2px 6px!important;font-size:11px}
+  .dsk .dl .note2{font-size:11px;padding:0 0 2px}
+  .dsk .dl .trw{padding:6px 0}
+  .dsk .dl .trw .score{font-size:30px}
+  .dsk .dl .stl{margin-top:6px;font-size:12.5px}
+  .dsk .dl .stats{gap:6px;margin-top:6px}
+  .dsk .dl .stats div{padding:5px 8px;border-radius:9px}
+  .dsk .dl .stats b{font-size:15px}
+  .dsk .dl .balls{gap:4px;margin-top:2px}
+  .dsk .dl .ball{min-width:24px;height:24px;border-radius:12px;font-size:11px;padding:0 4px}
+  .dsk .dl .balls.tight{gap:4px}
+  .dsk .dl .balls.tight .ball{min-width:24px;height:24px;font-size:11px}
+  .kcl-glance{padding:10px 10px 12px!important;margin:0 0 6px!important;border-radius:12px!important}
+  .kcl-glance>div{margin-top:8px!important}
+  .stick .mhead{padding:0 2px 3px}
+  .stick .mini{padding:0 0 3px}
+  .kcl-side{gap:4px;padding:6px}
+  /* second pass: the last of the air, still nothing removed */
+  .dsk .dl h1{margin:6px 0 1px}
+  .dsk .dl .card{margin-bottom:4px!important}
+  .dsk .dl .tbl td,.dsk .dl .tbl th{padding:2px 2px!important}
+  .dsk .dl .trw{padding:4px 0}
+  .dsk .dl .trw .score{font-size:28px}
+  .dsk .dl .trw .logo{width:26px;height:26px;border-radius:8px;font-size:11px}
+  .dsk .dl .stats div{padding:4px 7px;border-radius:8px}
+  .dsk .dl .stats b{font-size:14px}
+  .dsk .dl .stats small{font-size:9px}
+  .dsk .dl h1.innbar{padding:3px 8px;margin:6px 0 2px}
+  .kcl-glance{padding:8px 10px 10px!important;margin:0 0 4px!important}
+  .kcl-glance>div{margin-top:6px!important}
+  .kcl-tick{padding:5px 8px 5px 12px}
+  .top{padding:6px 0 8px}
+  /* the page carried 90px of empty space under the footer, which is the last of the
+     wasted height at the bottom of every phone page. */
+  .wrap{padding:14px 14px 26px}
+  .foot{margin-top:10px;padding:8px 0 6px}
+}
 /* ---------- the slim scrolling invitation to turn alerts on ---------- */
 .kcl-tick{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#fff7dc,#ffe6a4);border:1px solid #eec44f;border-radius:12px;padding:7px 8px 7px 12px;margin:0 0 10px;overflow:hidden;cursor:pointer;box-shadow:0 4px 12px #b8860b1f}
 .kcl-tick-in{flex:1;min-width:0;overflow:hidden;position:relative;padding-right:8px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 84%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 84%,transparent 100%)}
@@ -1758,7 +1809,7 @@ function glanceBlock(){
   var ca=oh?oh.balls:(i.thisOver||[]);
   if(!ca.length)for(k=hs.length-1;k>=0;k--){if(hs[k].balls&&hs[k].balls.length){oh=hs[k];ca=hs[k].balls;break}}
   var meta=[esc(i.overs)+' ov'];if(i.rr!=null)meta.push('RR '+i.rr.toFixed(2));
-  var h='<div style="margin:0 0 8px;padding:16px 16px 18px;border-radius:16px;border:1px solid #f0e0b8;background:linear-gradient(168deg,#fffdf6,#fff3d6);box-shadow:0 8px 22px #b8860b1a;position:relative;overflow:hidden">'+
+  var h='<div class="kcl-glance" style="margin:0 0 8px;padding:16px 16px 18px;border-radius:16px;border:1px solid #f0e0b8;background:linear-gradient(168deg,#fffdf6,#fff3d6);box-shadow:0 8px 22px #b8860b1a;position:relative;overflow:hidden">'+
     '<div style="position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,#e8c15b,#b8860b 45%,#e8c15b)"></div>'+
     '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'+
       '<div style="display:flex;align-items:center;gap:8px;min-width:0;padding-top:8px">'+dotc+
