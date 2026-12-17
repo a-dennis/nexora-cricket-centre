@@ -781,6 +781,10 @@ function makeFirebaseStore(pg) {
 function stableValue(x) { if (Array.isArray(x)) return x.map(stableValue); if(x && typeof x==='object') return Object.keys(x).sort().reduce((a,k)=>(a[k]=stableValue(x[k]),a),{}); return x; }
 function matchSnapshot(ms) { return JSON.stringify(stableValue(ms.map(m=>({id:m.id,config:m.config,events:m.events,keyHash:m.keyHash,rev:m.rev})).sort((a,b)=>a.id.localeCompare(b.id)))); }
 const store = makeStore();
+// Match alerts (free web push). Additive: it reads the match record and the settings
+// store only, and never writes match data. Scoring does not depend on it.
+const push = require('./push');
+push.init({ store, engine });
 // In-app self-healing: on boot (Firebase mode), converge replicas/manifest and lift any
 // degraded creates in the background. Logged, never blocks serving; dry-run never used here.
 if (process.env.FIREBASE_USER_EMAIL) {
@@ -1061,7 +1065,7 @@ function noteBad(ip) { const now = Date.now(); const a = (bad.get(ip) || []).fil
 const MAX_TOURNAMENTS = 100, MAX_PER_TOURNAMENT = 200, MAX_TEAMS_PER_TOURNAMENT = 40;
 const MIN_TEAM_PLAYERS = 2; // minimum players per registered team (organiser policy; raise to 15 if every slot is mandatory)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
-const STATIC_OK = new Set(['index.html','camera.html','invite.html','scorer.html']);
+const STATIC_OK = new Set(['index.html','camera.html','invite.html','scorer.html','sw.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png']);
 // App version: hash of index.html on disk. Injected into served HTML as a meta tag
 // and exposed at /api/version so open tabs can detect a new deploy and reload once.
 const INDEX_RAW = fs.readFileSync(path.join(PUB, 'index.html'));
@@ -1809,7 +1813,15 @@ async function handle(req, res) {
     const ok = await store.update(m.id, events, m.rev);
     if (!ok) { const m2 = await store.get(m.id); return send(res, 409, { error: 'Match changed on another device. Refreshed.', match: await matchAccessView(req, m2) }); }
     const m3 = await store.get(m.id);
-    return send(res, 200, await matchAccessView(req, m3));
+    const view = await matchAccessView(req, m3);
+    // Match alerts are worked out AFTER this answer is built, in the background, and
+    // only for a real event save (never an undo, never a correction). If anything in
+    // the alert code throws, the save still returns exactly what it always did.
+    if (mt[2] === 'event') {
+      const job = { id: m.id, config: m.config, oldEvents: m.events, newEvents: events };
+      setImmediate(() => { try { push.afterSave(job).catch(() => {}); } catch (e) {} });
+    }
+    return send(res, 200, view);
   }
   // ---------- organiser console: two safe match corrections ----------
   // Both are organiser-only (saved tournament access + signed-in session), both preview
@@ -1991,6 +2003,87 @@ async function handle(req, res) {
     auditOrg('match_ball_corrected', { match: m.id, i, cancel });
     const m2 = await store.get(m.id);
     return send(res, 200, { ok: true, applied: true, rev: m2.rev, preview });
+  }
+  // ---------- match alerts (free web push) ----------
+  // Additive routes only: they read and write alert subscriptions and the per-tournament
+  // switch. None of them touches a match, the event log, scoring or a link key.
+  if (p === '/api/push/key' && req.method === 'GET') {
+    const k = await push.ensureKeys();
+    if (!k) return send(res, 503, { error: 'Alerts are not switched on yet.' });
+    return send(res, 200, { key: k.publicKey });
+  }
+  if (p === '/api/push/subscribe' && req.method === 'POST') {
+    const body = await readBody(req, 8000);
+    const r = await push.subscribe(body);
+    if (r.error) return send(res, 400, { error: r.error });
+    return send(res, 200, { ok: true, token: r.token });
+  }
+  if (p === '/api/push/unsubscribe' && req.method === 'POST') {
+    const body = await readBody(req, 2000);
+    return send(res, 200, await push.unsubscribe(String((body && body.token) || '')));
+  }
+  if (p === '/api/push/mute' && req.method === 'POST') {
+    const body = await readBody(req, 2000);
+    return send(res, 200, await push.unsubscribe(String((body && body.token) || '')));
+  }
+  if (p === '/api/push/follow' && req.method === 'POST') {
+    const body = await readBody(req, 2000);
+    const r = await push.follow(String((body && body.token) || ''), String((body && body.match) || ''), !!(body && body.on));
+    if (r.error) return send(res, 400, { error: r.error });
+    return send(res, 200, r);
+  }
+  if (p === '/api/push/state' && req.method === 'GET') {
+    return send(res, 200, await push.state(String(url.searchParams.get('token') || '')));
+  }
+  if (p === '/api/push/test' && req.method === 'POST') {
+    const body = await readBody(req, 2000);
+    const r = await push.sendTest(String((body && body.token) || ''));
+    if (r.error) return send(res, 400, { error: r.error });
+    return send(res, 200, r);
+  }
+  // The kill switch in the organiser console: alerts on or off for one tournament.
+  if ((mt = p.match(/^\/api\/tournaments\/([a-z0-9]{6,12})\/alerts$/)) && (req.method === 'GET' || req.method === 'POST')) {
+    const t = await store.tget(mt[1]);
+    if (!t) return send(res, 404, { error: 'Tournament not found' });
+    if (!(await orgManage(req, t))) return send(res, 403, { error: 'Sign in as organiser with this tournament\'s access to change its alerts.' });
+    if (req.method === 'GET') return send(res, 200, { on: await push.alertsEnabled(t.id), subscribers: await push.count() });
+    const body = await readBody(req, 2000);
+    const on = !!(body && body.on);
+    await push.setAlerts(t.id, on);
+    auditOrg(on ? 'tournament_alerts_on' : 'tournament_alerts_off', { tournament: t.id });
+    return send(res, 200, { ok: true, on: on, subscribers: await push.count() });
+  }
+  // ---------- Telegram channel (organiser only, additive) ----------
+  // The bot token and channel id live on the server (environment) or in the settings
+  // store, never in a page and never in a response. Nothing here touches match data.
+  if (p.indexOf('/api/org/telegram') === 0) {
+    if (!(await validOrgSession(req.headers['x-org-session']))) return send(res, 403, { error: 'Sign in as organiser first.' });
+    if (p === '/api/org/telegram' && req.method === 'GET') return send(res, 200, await push.tgStatus());
+    if (p === '/api/org/telegram' && req.method === 'POST') {
+      const body = await readBody(req, 4000);
+      const r = await push.tgSave(body);
+      if (r.error) return send(res, 400, { error: r.error });
+      auditOrg('telegram_channel_saved', { channel: r.channel || null, cleared: !r.configured });
+      return send(res, 200, Object.assign({ ok: true }, await push.tgStatus()));
+    }
+    if (p === '/api/org/telegram/test' && req.method === 'POST') {
+      const cfg = await push.tgConfig();
+      if (!cfg) return send(res, 400, { error: 'No Telegram channel is set up yet.' });
+      const r = await push.tgSend(cfg, 'KCL · test\nAlerts are working. Match start, innings break, result, fifties and hundreds will come here.');
+      if (!r.ok) return send(res, 400, { error: 'Telegram said: ' + r.error });
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'Unknown API' });
+  }
+  // One tap from inside a notification: stop every alert on that phone.
+  if (p.indexOf('/n/mute/') === 0) {
+    const tok = p.slice('/n/mute/'.length).replace(/\/+$/, '');
+    const r = await push.unsubscribe(tok);
+    if (req.method === 'POST') return send(res, 200, r);
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alerts stopped</title><style>body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0a0f24;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}div{max-width:420px;text-align:center}b{display:block;font-size:22px;margin-bottom:10px;color:#e8c46a}a{color:#9fb0d8}</style></head><body><div><b>Alerts stopped</b><p>This phone will not get any more KCL match alerts.</p><p><a href="/">Open the app</a> to turn them on again.</p></div></body></html>';
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    return res.end(page);
   }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Unknown API' });
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }

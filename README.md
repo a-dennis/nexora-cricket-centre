@@ -9,3 +9,17 @@ Developed by Anthony Dennis.
 - Storage: Postgres when `DATABASE_URL` is set, otherwise a temporary file.
 
 Run: `npm install && npm start`. Test: `npm test`.
+
+## Match alerts (added 2026-12-17)
+
+Phones can opt in to free web push notifications: match start, innings break, result,
+batter fifties and hundreds. Wickets go only to someone who taps "Follow closely" on that
+match. Nothing is sent between 10pm and 8am, nothing for practice matches or unlisted
+tournaments, and the organiser console has an on/off switch per tournament.
+
+- `sw.js` is a push-only service worker. It has no fetch handler and caches nothing, so it
+  cannot serve an old page.
+- Sending happens after the scorer's save has already been answered, in the background.
+  Scoring never waits for a notification.
+- Subscriptions and the VAPID key pair live in the existing settings store; no paid push
+  service and no extra account are involved. Test: `node test_push.js`.

@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3b1c6e">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>KCL (KPD Cricket League) | Live scores</title>
 <meta name="description" content="Live ball-by-ball scoreboard">
 <style>
@@ -1119,6 +1121,7 @@ function viewPane(){
   // here on every device that had opened its calendar link before.
   h+='</div><span class="mut" id="vexp" style="display:none">No sign-in, nothing to create. Open the match link or calendar link the organiser shared - live scores, commentary and results update by themselves. Got a link on WhatsApp? Tap it, or paste it in the Open a link box below.</span>';
   h+='<button class="btn sec small" style="margin-top:10px" data-go="olink">Open a shared link</button>';
+  h+='<div id="kcl-alerts"></div>';
   h+='<div style="margin-top:16px;text-align:center"><a href="/launch">✨ Grand opening ceremony</a></div>';
   return h;
 }
@@ -2491,6 +2494,231 @@ else{
   var beforeFix=renderOrgArea;
   renderOrgArea=function(area){beforeFix(area);try{mount(area)}catch(e){}};
 })();
+/* ---------- match alerts on the page (added 2026-12-17) ----------
+   Additive only: it registers the push-only service worker, draws its own cards and
+   talks to the /api/push routes. It never reads or writes a match, a score or an event.
+   Everything is wrapped so a failure here cannot affect the page that already works. */
+(function(){
+  var TOK='kcl_alert_token';
+  var supported=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+  var state={on:false,follow:[]}, loaded=false;
+  function tok(){try{return localStorage.getItem(TOK)||''}catch(e){return''}}
+  function setTok(t){try{t?localStorage.setItem(TOK,t):localStorage.removeItem(TOK)}catch(e){}}
+  function keyBytes(s){var pad='='.repeat((4-s.length%4)%4);var b=(s+pad).replace(/-/g,'+').replace(/_/g,'/');var raw=atob(b);var a=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a}
+  function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+  function standalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){return false}}
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('/sw.js').catch(function(){})}catch(e){}}
+
+  function refresh(){
+    var t=tok();
+    if(!t){state.on=false;state.follow=[];loaded=true;return Promise.resolve()}
+    return fetch('/api/push/state?token='+encodeURIComponent(t)).then(function(r){return r.json()}).then(function(j){
+      if(j&&j.on){state.on=true;state.follow=j.follow||[]}else{state.on=false;state.follow=[];setTok('')}
+      loaded=true;
+    }).catch(function(){loaded=true});
+  }
+  function enable(){
+    if(!supported)return;
+    var msg=document.getElementById('kcl-alert-msg');
+    function say(t){if(msg)msg.textContent=t}
+    Notification.requestPermission().then(function(perm){
+      if(perm!=='granted'){say(perm==='denied'?'This phone blocked notifications for the app. Allow them in the browser settings, then try again.':'Alerts were not allowed.');return null}
+      return navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(reg){
+        return fetch('/api/push/key').then(function(x){return x.json()}).then(function(j){
+          if(!j||!j.key)throw new Error('Alerts are not ready on the server yet.');
+          return reg.pushManager.getSubscription().then(function(ex){
+            return ex||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(j.key)});
+          });
+        });
+      }).then(function(sub){
+        return fetch('/api/push/subscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:sub.toJSON(),ua:navigator.userAgent})}).then(function(x){return x.json()});
+      }).then(function(j){
+        if(!j||!j.token)throw new Error((j&&j.error)||'Could not save this phone.');
+        setTok(j.token);state.on=true;state.follow=[];loaded=true;
+        mountHome(true);mountMatch();
+        if(msg)msg.textContent='';
+      });
+    }).catch(function(e){say('Could not turn on alerts. '+((e&&e.message)||''))});
+  }
+  function disable(){
+    var t=tok();if(!t){state.on=false;mountHome(true);return Promise.resolve()}
+    return fetch('/api/push/unsubscribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:t})}).then(function(){
+      setTok('');state.on=false;state.follow=[];mountHome(true);mountMatch();
+      try{var s=window.toast;if(s)s('Alerts turned off for this phone',1)}catch(e){}
+    }).catch(function(){});
+  }
+  function homeCard(){
+    if(!supported){
+      return '<h1>Match alerts</h1><div class="card"><b>This browser cannot show alerts</b><div class="mut" style="margin-top:8px">'+
+        (isIOS()?'On an iPhone: open this page in Safari, tap Share, then Add to Home Screen, and open the app from the new icon. Then turn alerts on here.':'Open this page in Chrome on Android to get match alerts on the phone.')+'</div></div>';
+    }
+    if(Notification.permission==='denied'){
+      return '<h1>Match alerts</h1><div class="card"><b>Alerts are blocked</b><div class="mut" style="margin-top:8px">This phone blocked notifications for the app. Allow notifications for this site in the browser settings, then open this page again.</div></div>';
+    }
+    if(state.on){
+      return '<h1>Match alerts</h1><div class="card"><b>Alerts are on for this phone</b><div class="mut" style="margin-top:6px">Match start, innings break, result, fifties and hundreds. Quiet from 10pm to 8am. For wickets, tap Follow closely on that match page.</div>'+
+        '<button class="btn sec" id="kcl-alert-test" style="margin-top:10px">Send me a test</button>'+
+        '<button class="btn sec" id="kcl-alert-off" style="margin-top:10px">Turn off alerts</button><div class="mut" id="kcl-alert-msg" style="margin-top:8px"></div></div>';
+    }
+    return '<h1>Match alerts</h1><div class="card"><b>Get match alerts on this phone</b><div class="mut" style="margin-top:6px">Match start, innings break, result, fifties and hundreds. Nothing for every ball. Quiet from 10pm to 8am. Free.</div>'+
+      '<button class="btn pri" id="kcl-alert-on" style="margin-top:10px">Enable match alerts</button><div class="mut" id="kcl-alert-msg" style="margin-top:8px"></div></div>';
+  }
+  function mountHome(force){
+    var box=document.getElementById('kcl-alerts');
+    if(!box)return;
+    var v=state.on?'on':'off';
+    if(!force&&box.getAttribute('data-v')===v&&box.innerHTML)return;
+    box.setAttribute('data-v',v);
+    box.innerHTML=homeCard();
+    var b=box.querySelector('#kcl-alert-on');if(b)b.onclick=enable;
+    var t=box.querySelector('#kcl-alert-test');
+    if(t)t.onclick=function(){
+      t.disabled=true;var m=box.querySelector('#kcl-alert-msg');
+      fetch('/api/push/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:tok()})}).then(function(x){return x.json()}).then(function(j){
+        t.disabled=false;if(m)m.textContent=(j&&j.error)||'Test sent. It should arrive in a few seconds.';
+      }).catch(function(){t.disabled=false;if(m)m.textContent='No connection. Try again.'});
+    };
+    var o=box.querySelector('#kcl-alert-off');if(o)o.onclick=function(){o.disabled=true;disable()};
+  }
+  function mountMatch(){
+    if(typeof mode==='undefined'||mode!=='m'||typeof id==='undefined'||!id)return;
+    var stick=document.querySelector('.stick');if(!stick)return;
+    var d=document.getElementById('kcl-follow');
+    if(!d){d=document.createElement('div');d.id='kcl-follow';d.className='wrap';d.style.paddingBottom='0';stick.insertAdjacentElement('afterend',d)}
+    if(!supported){d.innerHTML='';return}
+    var on=state.follow.indexOf(id)>=0;
+    if(!state.on){
+      d.innerHTML='<div class="card" style="padding:12px 14px"><b>Wicket alerts for this match</b><div class="mut" style="margin-top:6px">Turn on match alerts on this phone, then follow this match to hear about its wickets.</div><button class="btn sec" id="kcl-follow-on" style="margin-top:8px">Enable match alerts</button></div>';
+      var e=d.querySelector('#kcl-follow-on');if(e)e.onclick=enable;
+      return;
+    }
+    d.innerHTML='<div class="card" style="padding:12px 14px"><b>'+(on?'Following this match':'Follow this match')+'</b><div class="mut" style="margin-top:6px">'+(on?'Wicket alerts for this match only.':'A wicket alert each time a wicket falls in this match only.')+'</div><button class="btn '+(on?'sec':'pri')+'" id="kcl-follow-btn" style="margin-top:8px">'+(on?'Stop wicket alerts':'Follow closely')+'</button></div>';
+    var btn=d.querySelector('#kcl-follow-btn');
+    if(btn)btn.onclick=function(){
+      btn.disabled=true;
+      fetch('/api/push/follow',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:tok(),match:id,on:!on})}).then(function(x){return x.json()}).then(function(j){
+        btn.disabled=false;
+        if(j&&j.follow){state.follow=j.follow;mountMatch()}
+      }).catch(function(){btn.disabled=false});
+    };
+  }
+  function mountAdmin(){
+    var pane=document.querySelector('[data-org-pane="tools"]');
+    if(!pane||pane.querySelector('#kcl-admin'))return;
+    var cands=[];
+    try{Object.keys(ORG_SHOW_TOURS||{}).forEach(function(k){cands.push(k)})}catch(e){}
+    try{matchTList().forEach(function(t){if(t&&t.id&&cands.indexOf(t.id)<0)cands.push(t.id)})}catch(e){}
+    if(!cands.length)return;
+    var d=document.createElement('div');d.id='kcl-admin';d.className='card';
+    d.innerHTML='<b>Match alerts</b><div class="mut" style="margin-top:6px">Phone notifications for this tournament: match start, innings break, result, fifties and hundreds, plus wickets for anyone who follows a match. Quiet from 10pm to 8am. Free, nothing to pay.</div><div id="kcl-admin-body" class="mut" style="margin-top:8px">Loading...</div>';
+    pane.appendChild(d);
+    tryAdmin(cands,0,d);
+  }
+  function tryAdmin(cands,i,d){
+    if(i>=cands.length){var b=d.querySelector('#kcl-admin-body');if(b)b.textContent='No tournament to switch alerts for yet.';return}
+    api('GET','/api/tournaments/'+cands[i]+'/alerts').then(function(r){
+      if(!r.ok){tryAdmin(cands,i+1,d);return}
+      showAdmin(cands[i],d,r.j);
+    }).catch(function(){tryAdmin(cands,i+1,d)});
+  }
+  function showAdmin(tid,d,j){
+    var b=d.querySelector('#kcl-admin-body');if(!b)return;
+    var on=!!j.on,n=j.subscribers||0;
+    b.innerHTML='<b>'+(on?'Alerts are ON':'Alerts are OFF')+'</b> · '+n+' phone'+(n===1?'':'s')+' signed up'+
+      '<div style="margin-top:10px"><button class="btn '+(on?'sec':'pri')+'" id="kcl-admin-toggle">'+(on?'Turn alerts off for this tournament':'Turn alerts on')+'</button></div>'+
+      '<div class="mut" id="kcl-admin-msg" style="margin-top:8px"></div>';
+    var btn=b.querySelector('#kcl-admin-toggle');
+    if(!btn)return;
+    btn.onclick=function(){
+      if(on&&!confirm('Turn off every alert for this tournament? Nobody gets a notification until you turn it back on.'))return;
+      btn.disabled=true;
+      api('POST','/api/tournaments/'+tid+'/alerts',{on:!on}).then(function(x){
+        if(!x.ok){btn.disabled=false;var m=b.querySelector('#kcl-admin-msg');if(m)m.textContent=(x.j&&x.j.error)||'Not saved';return}
+        showAdmin(tid,d,x.j);
+      }).catch(function(){btn.disabled=false;var m=b.querySelector('#kcl-admin-msg');if(m)m.textContent='No connection. Nothing changed.'});
+    };
+    mountExtra(tid,d);
+  }
+
+  /* ---- Telegram channel, inside the same organiser card ---- */
+  function mountExtra(tid,d){
+    if(!d||d.querySelector('#kcl-extra'))return;
+    var box=document.createElement('div');box.id='kcl-extra';
+    box.innerHTML='<div style="margin-top:16px;border-top:1px solid #e8dcc0;padding-top:12px">'+
+      '<b>Telegram channel</b>'+
+      '<div class="mut" style="margin-top:6px">The same alerts posted into a channel you own. Free, nothing to pay.</div>'+
+      '<div id="kcl-tg-body" class="mut" style="margin-top:8px">Loading...</div></div>';
+    d.appendChild(box);
+    tgLoad(box);
+  }
+  function tgLoad(box){
+    var body=box.querySelector('#kcl-tg-body');if(!body)return;
+    api('GET','/api/org/telegram').then(function(r){
+      if(!r.ok){body.textContent=(r.j&&r.j.error)||'Could not read the Telegram setting.';return}
+      var j=r.j||{};
+      var h='<b>'+(j.configured?'Channel set':'No channel yet')+'</b>';
+      if(j.configured)h+=' · '+esc(j.channel||'')+(j.source==='server'?' (set on the server)':'');
+      if(j.last)h+='<div class="mut" style="margin-top:4px">Last send: '+(j.last.ok?'delivered':'failed - '+esc(String(j.last.error||'')))+' · '+esc(String(j.last.at||'').replace('T',' ').slice(0,16))+'</div>';
+      if(j.source!=='server'){
+        h+='<label style="margin-top:10px">Bot token</label><input id="kcl-tg-token" type="password" placeholder="'+(j.configured?'Saved - type a new one to replace':'123456:ABC-DEF...')+'">'+
+           '<label>Channel id</label><input id="kcl-tg-chat" placeholder="-1001234567890 or @yourchannel" value="'+esc(j.configured&&j.source==='console'?j.channel:'')+'">'+
+           '<button class="btn pri" id="kcl-tg-save" style="margin-top:10px">Save channel</button>';
+      }
+      if(j.configured)h+='<button class="btn sec" id="kcl-tg-test" style="margin-top:10px">Send a test to the channel</button>';
+      if(j.configured&&j.source!=='server')h+='<button class="btn sec" id="kcl-tg-clear" style="margin-top:10px">Remove the channel</button>';
+      h+='<div class="mut" id="kcl-tg-msg" style="margin-top:8px"></div>';
+      body.innerHTML=h;
+      var save=body.querySelector('#kcl-tg-save');
+      if(save)save.onclick=function(){
+        var t=(body.querySelector('#kcl-tg-token')||{}).value||'',c=(body.querySelector('#kcl-tg-chat')||{}).value||'';
+        if(!t){var m=body.querySelector('#kcl-tg-msg');if(m)m.textContent='Paste the bot token first.';return}
+        save.disabled=true;
+        api('POST','/api/org/telegram',{token:t,chat:c}).then(function(x){
+          save.disabled=false;
+          var m=body.querySelector('#kcl-tg-msg');
+          if(!x.ok){if(m)m.textContent=(x.j&&x.j.error)||'Not saved';return}
+          tgLoad(box);
+        }).catch(function(){save.disabled=false;var m=body.querySelector('#kcl-tg-msg');if(m)m.textContent='No connection. Not saved.'});
+      };
+      var test=body.querySelector('#kcl-tg-test');
+      if(test)test.onclick=function(){
+        test.disabled=true;var m=body.querySelector('#kcl-tg-msg');
+        api('POST','/api/org/telegram/test',{}).then(function(x){
+          test.disabled=false;
+          if(!x.ok){if(m)m.textContent=(x.j&&x.j.error)||'Telegram did not accept it.';return}
+          if(m)m.textContent='Sent. Look in the channel.';
+          tgLoad(box);
+        }).catch(function(){test.disabled=false;if(m)m.textContent='No connection.'});
+      };
+      var clr=body.querySelector('#kcl-tg-clear');
+      if(clr)clr.onclick=function(){
+        if(!confirm('Remove the Telegram channel? Alerts stop going there.'))return;
+        clr.disabled=true;
+        api('POST','/api/org/telegram',{clear:true}).then(function(){tgLoad(box)}).catch(function(){clr.disabled=false});
+      };
+    }).catch(function(){body.textContent='No connection. Reopen Organiser to try again.'});
+  }
+
+  /* Hook the page's own renderers. Every hook calls the original first, so the page
+     draws exactly as before and these cards only add themselves afterwards. */
+  try{
+    var prevRender=render;
+    render=function(){prevRender();try{mountMatch()}catch(e){}};
+  }catch(e){}
+  try{
+    var prevViewer=fillViewerScores;
+    fillViewerScores=function(){prevViewer();setTimeout(function(){try{mountHome()}catch(e){}},0)};
+  }catch(e){}
+  try{
+    var prevOrg=renderOrgArea;
+    renderOrgArea=function(area){prevOrg(area);try{mountAdmin()}catch(e){}};
+  }catch(e){}
+
+  refresh().then(function(){
+    try{if(typeof mode!=='undefined'&&mode==='home')mountHome(true)}catch(e){}
+    try{mountMatch()}catch(e){}
+  });
+})();
 })();
 /* ---------- viewer heartbeat (feeds the organiser console count only) ---------- */
 (function(){
@@ -2508,5 +2736,7 @@ else{
   setInterval(beat,30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)beat()});
 })();
+
+
 </script></body></html>
 
