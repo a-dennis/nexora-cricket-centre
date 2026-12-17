@@ -442,14 +442,53 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
   .kcl-sharegrid .btn{margin-top:0;font-size:12.5px;padding:10px 8px}
   .kcl-sharegrid .btn:nth-child(3){grid-column:1/-1}
 }
+/* ---------- the phone box: small rows instead of a half screen of card ----------
+   Nothing is taken away: alerts, Telegram, watch live, share, report and save image are
+   all still here and still tappable, they just stop being full width blocks. Desktop
+   above 767 keeps the box exactly as it was. */
+.kcl-short{display:none}
+/* the alert module's own CSS gives its spans display:block, so the short label needs to
+   outrank it everywhere the compact phone rows are not in charge. */
+.kcl-al .kcl-al-t b .kcl-short{display:none}
+.kcl-al .kcl-al-t b .kcl-long{display:inline;font-size:inherit;line-height:inherit;color:inherit;margin:0;font-weight:inherit}
+@media(max-width:767px){
+  /* one small grid: the alert row, the Telegram row, then four small buttons in a line */
+  .kcl-side{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;border-radius:12px;margin-top:4px}
+  .kcl-side>#kcl-mb{grid-column:1/-1;margin:0!important}
+  .kcl-side>#kcl-follow{display:none}
+  .kcl-side .kcl-al{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"row btn" "tg tg";gap:6px 8px;align-items:center;padding:8px!important;margin:0!important}
+  .kcl-side .kcl-al .kcl-al-row{grid-area:row;gap:8px}
+  .kcl-side .kcl-al .kcl-al-ic{width:26px;height:26px;border-radius:8px}
+  .kcl-side .kcl-al .kcl-al-ic svg{width:15px;height:15px}
+  .kcl-side .kcl-al .kcl-al-t b{font-size:12.5px;line-height:1.15;white-space:nowrap}
+  .kcl-side .kcl-al .kcl-al-t b .kcl-long{display:none}
+  .kcl-side .kcl-al .kcl-al-t b .kcl-short{display:inline;font-size:12.5px}
+  .kcl-side .kcl-al .kcl-al-t span{font-size:9.5px;margin-top:1px}
+  .kcl-side .kcl-al .kcl-al-btn{grid-area:btn;width:auto;margin:0;height:auto;min-height:0;padding:8px 12px;font-size:12px;border-radius:8px;box-shadow:none}
+  .kcl-side .kcl-al .kcl-al-note{display:none}
+  .kcl-side .kcl-al .kcl-al-msg{grid-column:1/-1;font-size:10.5px;margin:0}
+  .kcl-side .kcl-al .kcl-al-tg{grid-area:tg;margin:0;padding:6px 8px;border-radius:8px}
+  .kcl-side .kcl-al .kcl-al-tgic{width:22px;height:22px;border-radius:6px}
+  .kcl-side .kcl-al .kcl-al-tgic svg{width:13px;height:13px}
+  .kcl-side .kcl-al .kcl-al-tgt b{font-size:11.5px}
+  .kcl-side .kcl-al .kcl-al-tgt span{display:none}
+  .kcl-side .kcl-al .kcl-al-tgb{font-size:11px;padding:5px 10px;border-radius:7px}
+  /* the watch card and the share card dissolve, so their four buttons sit on one line */
+  .kcl-side .kcl-watchcard,.kcl-side .kcl-sharecard,.kcl-side .kcl-watchcard .card,.kcl-side .kcl-sharegrid{display:contents}
+  .kcl-sharegrid .btn:nth-child(3){grid-column:auto!important}
+  .kcl-side .kcl-watchcard .sub{display:none}
+  .kcl-side .btn{height:auto;min-height:0;margin:0;padding:9px 2px;font-size:11px;border-radius:8px;line-height:1.1;box-shadow:none;font-weight:800;letter-spacing:0;white-space:nowrap}
+  .kcl-long{display:none}
+  .kcl-short{display:inline}
+}
 /* ---------- the slim scrolling invitation to turn alerts on ---------- */
-.kcl-tick{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#fff6d8,#ffe7ab);border:1px solid #eec44f;border-radius:12px;padding:8px 10px;margin:0 0 10px;overflow:hidden;cursor:pointer;box-shadow:0 4px 12px #b8860b1f}
-.kcl-tick-in{flex:1;min-width:0;overflow:hidden;position:relative}
+.kcl-tick{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#fff7dc,#ffe6a4);border:1px solid #eec44f;border-radius:12px;padding:7px 8px 7px 12px;margin:0 0 10px;overflow:hidden;cursor:pointer;box-shadow:0 4px 12px #b8860b1f}
+.kcl-tick-in{flex:1;min-width:0;overflow:hidden;position:relative;padding-right:8px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 84%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 84%,transparent 100%)}
 .kcl-tick-row{display:inline-flex;white-space:nowrap;animation:kcltick 18s linear infinite;font-size:12.5px;font-weight:800;color:#7a4b00;letter-spacing:.2px}
 .kcl-tick-row span{padding-right:56px}
 @keyframes kcltick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .kcl-tick:hover .kcl-tick-row{animation-play-state:paused}
-.kcl-tick-go{flex:none;background:linear-gradient(100deg,#c9a04b,#ac7c2b);color:#fff;font-weight:800;font-size:12px;padding:7px 12px;border-radius:9px;white-space:nowrap}
+.kcl-tick-go{flex:none;background:linear-gradient(100deg,#c9a04b,#ac7c2b);color:#fff;font-weight:800;font-size:12px;padding:7px 12px;border-radius:8px;white-space:nowrap;box-shadow:0 3px 8px #b8860b33}
 @media (prefers-reduced-motion:reduce){.kcl-tick-row{animation:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 /* ---------- the bar that says the next match is live ---------- */
 .kcl-next{display:flex;align-items:center;gap:10px;background:linear-gradient(100deg,#fff6d8,#ffe0a0);border:1px solid #e0a800;border-radius:12px;padding:10px 12px;margin:0 0 10px;box-shadow:0 6px 16px #b8860b26}
@@ -1624,7 +1663,7 @@ function videoCardView(){
   return '<h1>Live video</h1><div class="card" style="padding:10px 10px 12px"><div class="vidwrap"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
 }
 function ytLiveCard(){
-  return '<div class="card" style="padding:10px 12px"><a class="btn pri" style="text-decoration:none" href="https://www.youtube.com/channel/UCRXHc-KxKjDHUkEr_Yq0OPw/live" target="_blank" rel="noopener">Watch live on YouTube</a><div class="sub" style="margin-top:8px">Opens our YouTube channel and plays whatever is live now. If nothing is live yet, you will land on the channel page.</div></div>';
+  return '<div class="card" style="padding:10px 12px"><a class="btn pri" style="text-decoration:none" href="https://www.youtube.com/channel/UCRXHc-KxKjDHUkEr_Yq0OPw/live" target="_blank" rel="noopener"><span class="kcl-long">Watch live on YouTube</span><span class="kcl-short">Watch live</span></a><div class="sub" style="margin-top:8px">Opens our YouTube channel and plays whatever is live now. If nothing is live yet, you will land on the channel page.</div></div>';
 }
 function wirePublicNinja(kept){
   var slot=document.getElementById('publicnjplayer'),start=document.getElementById('publicnjstart'),stop=document.getElementById('publicnjstop'),stage=document.getElementById('publicnjstage'),tools=document.getElementById('publicnjtools'),full=document.getElementById('publicnjfull'),shape=document.getElementById('publicnjshape');
@@ -1780,11 +1819,13 @@ function viewerBody(){return tab==='live'?liveTab():tab==='card'?scorecardTab():
    alert card and its Telegram row are mounted into the same box by the alerts code. */
 function sideBoxHtml(){
   var njLive=ninjaViewUrl(S.config.ninjaView);
+  // Two labels per button: the long one the desktop shows, and a short one for the
+  // compact phone rows, so the three actions fit on one line without losing their meaning.
   return '<div class="kcl-watchcard">'+(njLive?'':videoCardView())+(njLive?'':ytLiveCard())+'</div>'+
     '<div class="card kcl-sharecard"><div class="kcl-sharegrid">'+
-    '<button class="btn sec" id="share">Share this live scoreboard</button>'+
-    '<button class="btn sec" id="dlrep">Download match report</button>'+
-    '<button class="btn sec" id="dlimg">Save scorecard as image</button>'+
+    '<button class="btn sec" id="share"><span class="kcl-long">Share this live scoreboard</span><span class="kcl-short">Share</span></button>'+
+    '<button class="btn sec" id="dlrep"><span class="kcl-long">Download match report</span><span class="kcl-short">Report</span></button>'+
+    '<button class="btn sec" id="dlimg"><span class="kcl-long">Save scorecard as image</span><span class="kcl-short">Save image</span></button>'+
     '</div></div>';
 }
 
@@ -2696,12 +2737,12 @@ else{
     }
     if(state.on){
       return '<div class="kcl-al"><div class="kcl-al-row"><div class="kcl-al-ic">'+TICK+'</div><div class="kcl-al-t">'+
-        '<b>Alerts are on for this phone</b><span>Match start and result. Wickets, fifties and the rest are on the Telegram channel.</span></div></div>'+
+        '<b><span class="kcl-long">Alerts are on for this phone</span><span class="kcl-short">Alerts on</span></b><span>Match start and result. Wickets, fifties and the rest are on the Telegram channel.</span></div></div>'+
         '<div class="kcl-al-links"><button class="kcl-al-lk" id="'+p+'test">Send a test</button>'+
         '<button class="kcl-al-lk" id="'+p+'off">Turn off</button></div>'+msg+tgRow()+'</div>';
     }
     return '<div class="kcl-al"><div class="kcl-al-row"><div class="kcl-al-ic">'+BELL+'</div><div class="kcl-al-t">'+
-      '<b>Get match alerts on your phone</b><span>Match start and result</span></div></div>'+
+      '<b><span class="kcl-long">Get match alerts on your phone</span><span class="kcl-short">Match alerts</span></b><span>Match start and result</span></div></div>'+
       '<button class="btn pri kcl-al-btn" id="'+p+'on">Turn on alerts</button>'+
       '<div class="kcl-al-note">Free · No app · Quiet 10pm to 8am</div>'+msg+tgRow()+'</div>';
   }
@@ -2911,7 +2952,7 @@ else{
   function tickerEl(){
     var t=document.getElementById('kcl-tick');
     if(t)return t;
-    var line='Turn on match alerts · match start and result on this phone';
+    var line='Turn on match alerts · match start and result on this phone · ';
     t=document.createElement('div');t.id='kcl-tick';t.className='kcl-tick';
     t.setAttribute('role','button');t.setAttribute('tabindex','0');t.setAttribute('aria-label',line);
     t.innerHTML='<div class="kcl-tick-in"><div class="kcl-tick-row"><span>'+line+'</span><span aria-hidden="true">'+line+'</span></div></div><span class="kcl-tick-go">Turn on</span>';
