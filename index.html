@@ -482,6 +482,15 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
   .kcl-long{display:none}
   .kcl-short{display:inline}
 }
+/* While a stream is on, the phone gets a real full width player instead of a thumbnail
+   sitting in the button row. It is keyed on the automatic live player only, so with
+   nothing live the phone keeps today's compact strip, and nothing above 767 changes. */
+@media(max-width:767px){
+  .kcl-side .kcl-watchcard.kcl-live-now>h1{grid-column:1/-1;order:-2;font-size:10px;letter-spacing:.09em;margin:0 0 4px}
+  .kcl-side .kcl-watchcard.kcl-live-now .kcl-vidcard{display:block;grid-column:1/-1;order:-1;padding:0!important;border:0;background:none;box-shadow:none;margin:0 0 6px!important}
+  .kcl-side .kcl-watchcard.kcl-live-now .kcl-vidcard .vidwrap{width:100%;padding-top:56.25%;border-radius:10px}
+  .kcl-side .kcl-watchcard.kcl-live-now .kcl-vidcard .sub{display:block;font-size:10.5px;margin-top:5px!important;line-height:1.25}
+}
 /* Denny, 8:55 PM: the phone page was still long because of the air between the blocks,
    not because of what is on it. Same words, same tables, tighter rhythm. Above 767
    nothing here applies, so the desktop he approved is untouched. */
@@ -1717,13 +1726,18 @@ function videoCardView(){
 
   var v=(S&&S.config&&S.config.videoId)||window.__ytAuto||'';
   if(!v||!/^[A-Za-z0-9_-]{11}$/.test(v))return'';
-  return '<h1>Live video</h1><div class="card" style="padding:10px 10px 12px"><div class="vidwrap"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
+  return '<h1>Live video</h1><div class="card kcl-vidcard" style="padding:10px 10px 12px"><div class="vidwrap"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
 }
 function ytLiveCard(){
   return '<div class="card" style="padding:10px 12px"><a class="btn pri" style="text-decoration:none" href="https://www.youtube.com/channel/UCRXHc-KxKjDHUkEr_Yq0OPw/live" target="_blank" rel="noopener"><span class="kcl-long">Watch live on YouTube</span><span class="kcl-short">Watch live</span></a><div class="sub" style="margin-top:8px">Opens our YouTube channel and plays whatever is live now. If nothing is live yet, you will land on the channel page.</div></div>';
 }
 // The auto-detected live stream, applied from inside the app's own scope: a saved link
 // always wins, and the same id twice does not re-render the page under the viewer.
+window.__ytClear=function(){
+  if(!window.__ytAuto)return;
+  window.__ytAuto=null;
+  try{render()}catch(e){}
+};
 window.__ytApply=function(id){
   if(!id)return;
   if(S&&S.config&&S.config.videoId)return;
@@ -1891,7 +1905,8 @@ function sideBoxHtml(){
   var njLive=ninjaViewUrl(S.config.ninjaView);
   // Two labels per button: the long one the desktop shows, and a short one for the
   // compact phone rows, so the three actions fit on one line without losing their meaning.
-  return '<div class="kcl-watchcard">'+(njLive?'':videoCardView())+(njLive?'':ytLiveCard())+'</div>'+
+  var autoLive=!njLive&&!!window.__ytAuto;
+  return '<div class="kcl-watchcard'+(autoLive?' kcl-live-now':'')+'">'+(njLive?'':videoCardView())+(njLive?'':ytLiveCard())+'</div>'+
     '<div class="card kcl-sharecard"><div class="kcl-sharegrid">'+
     '<button class="btn sec" id="share"><span class="kcl-long">Share this live scoreboard</span><span class="kcl-short">Share</span></button>'+
     '<button class="btn sec" id="dlrep"><span class="kcl-long">Download match report</span><span class="kcl-short">Report</span></button>'+
@@ -3173,11 +3188,15 @@ else{
   function ask(){
     if(document.hidden)return;
     fetch('/api/ytlive',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
-      if(!j||!j.live||!j.videoId)return;
-      if(applied===j.videoId)return;
-      if(typeof window.__ytApply!=='function')return;
-      applied=j.videoId;
-      window.__ytApply(j.videoId);
+      if(!j)return;
+      if(j.live&&j.videoId){
+        if(applied===j.videoId)return;
+        if(typeof window.__ytApply!=='function')return;
+        applied=j.videoId;window.__ytApply(j.videoId);return;
+      }
+      // A YouTube wobble must not pull the player out from under someone watching.
+      if(j.error)return;
+      if(applied){applied='';if(typeof window.__ytClear==='function')window.__ytClear();}
     }).catch(function(){});
   }
   ask();
