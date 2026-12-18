@@ -1715,13 +1715,22 @@ function videoCardView(){
   var n=S&&S.config&&ninjaViewUrl(S.config.ninjaView);
   if(n)return '<h1>Live camera</h1><div class="card" style="padding:10px"><div id="publicnjstage"><div id="publicnjplayer" class="vidwrap"'+(publicVideoOpen===n?'':' style="display:none"')+'></div><div class="njcontrols" id="publicnjtools"'+(publicVideoOpen===n?'':' style="display:none"')+'><button class="btn sec" id="publicnjfull">Full screen</button><button class="btn sec" id="publicnjshape" aria-pressed="false">Portrait picture</button><button class="btn sec" id="publicnjstop">Stop watching</button></div></div><button class="btn pri" id="publicnjstart"'+(publicVideoOpen===n?' style="display:none"':'')+'>Watch live camera</button><div class="sub" style="margin-top:8px">For a wide cricket picture, hold the camera phone sideways. Full screen enlarges without cropping or stretching. Use Portrait picture for an upright camera. Video and score may not be in sync.</div></div>';
 
-  var v=S&&S.config&&S.config.videoId;
+  var v=(S&&S.config&&S.config.videoId)||window.__ytAuto||'';
   if(!v||!/^[A-Za-z0-9_-]{11}$/.test(v))return'';
   return '<h1>Live video</h1><div class="card" style="padding:10px 10px 12px"><div class="vidwrap"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
 }
 function ytLiveCard(){
   return '<div class="card" style="padding:10px 12px"><a class="btn pri" style="text-decoration:none" href="https://www.youtube.com/channel/UCRXHc-KxKjDHUkEr_Yq0OPw/live" target="_blank" rel="noopener"><span class="kcl-long">Watch live on YouTube</span><span class="kcl-short">Watch live</span></a><div class="sub" style="margin-top:8px">Opens our YouTube channel and plays whatever is live now. If nothing is live yet, you will land on the channel page.</div></div>';
 }
+// The auto-detected live stream, applied from inside the app's own scope: a saved link
+// always wins, and the same id twice does not re-render the page under the viewer.
+window.__ytApply=function(id){
+  if(!id)return;
+  if(S&&S.config&&S.config.videoId)return;
+  if(window.__ytAuto===id)return;
+  window.__ytAuto=id;
+  try{render()}catch(e){}
+};
 function wirePublicNinja(kept){
   var slot=document.getElementById('publicnjplayer'),start=document.getElementById('publicnjstart'),stop=document.getElementById('publicnjstop'),stage=document.getElementById('publicnjstage'),tools=document.getElementById('publicnjtools'),full=document.getElementById('publicnjfull'),shape=document.getElementById('publicnjshape');
   if(!slot)return;
@@ -3151,6 +3160,29 @@ else{
   beat();
   setInterval(beat,30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)beat()});
+})();
+
+/* ---------- the channel's own live stream, with nobody pasting a link ----------
+   The server checks YouTube at most once a minute and only when someone is looking, so a
+   crowd costs one check and a quiet app costs none. A saved link always wins; with no key
+   configured on the server the answer is simply "not live" and nothing on the page changes. */
+(function(){
+  var m=location.pathname.match(/^\/m\/([a-z0-9]+)/);
+  if(!m)return;
+  var applied='';
+  function ask(){
+    if(document.hidden)return;
+    fetch('/api/ytlive',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(!j||!j.live||!j.videoId)return;
+      if(applied===j.videoId)return;
+      if(typeof window.__ytApply!=='function')return;
+      applied=j.videoId;
+      window.__ytApply(j.videoId);
+    }).catch(function(){});
+  }
+  ask();
+  setInterval(ask,60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)ask()});
 })();
 
 

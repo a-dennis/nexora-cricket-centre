@@ -1067,6 +1067,50 @@ const MIN_TEAM_PLAYERS = 2; // minimum players per registered team (organiser po
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 const STATIC_OK = new Set(['index.html','camera.html','invite.html','scorer.html','sw.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png','og.png']);
 // App version: hash of index.html on disk. Injected into served HTML as a meta tag
+// ---------- is the channel live on YouTube right now? ----------
+// One free Data API key, read from the environment and never sent to a page. Three cheap
+// reads (one quota unit each) answer the question: the channel's uploads playlist, its
+// newest video, and that video's live status. The answer is cached for a minute so a crowd
+// of viewers costs one check, and with no key set the whole thing stays out of the way:
+// the app then behaves exactly as it did before the key existed.
+const YT_KEY = process.env.YT_API_KEY || '';
+const YT_CHANNEL = process.env.YT_CHANNEL_ID || 'UCRXHc-KxKjDHUkEr_Yq0OPw';
+const YT_BASE = process.env.YT_API_BASE || 'https://www.googleapis.com/youtube/v3';
+let ytCache = { at: 0, val: { configured: !!YT_KEY, live: false } };
+async function ytJson(path) {
+  const r = await fetch(YT_BASE + path, { cache: 'no-store' });
+  if (!r.ok) throw new Error('youtube ' + r.status);
+  return r.json();
+}
+async function ytLiveNow() {
+  if (!YT_KEY) return { configured: false, live: false };
+  const now = Date.now();
+  if (now - ytCache.at < 60000) return ytCache.val;
+  let val;
+  const key = encodeURIComponent(YT_KEY);
+  try {
+    const ch = await ytJson('/channels?part=contentDetails&id=' + encodeURIComponent(YT_CHANNEL) + '&key=' + key);
+    const rel = ((ch.items || [])[0] || {}).contentDetails || {};
+    const uploads = (rel.relatedPlaylists || {}).uploads;
+    if (!uploads) throw new Error('no uploads playlist');
+    const pl = await ytJson('/playlistItems?part=contentDetails&maxResults=1&playlistId=' + encodeURIComponent(uploads) + '&key=' + key);
+    const vid = ((((pl.items || [])[0] || {}).contentDetails) || {}).videoId;
+    if (!vid) {
+      val = { configured: true, live: false };
+    } else {
+      const v = await ytJson('/videos?part=snippet,liveStreamingDetails&id=' + encodeURIComponent(vid) + '&key=' + key);
+      const it = (v.items || [])[0] || {};
+      const sn = it.snippet || {}, ld = it.liveStreamingDetails || {};
+      const live = sn.liveBroadcastContent === 'live';
+      val = { configured: true, live: live, videoId: live ? vid : null, title: live ? (sn.title || '') : null, startedAt: live ? (ld.actualStartTime || null) : null };
+    }
+  } catch (e) {
+    // A bad key, a quota problem or a YouTube wobble must never break a match page.
+    val = { configured: true, live: false, error: 'unavailable' };
+  }
+  ytCache = { at: now, val: val };
+  return val;
+}
 // and exposed at /api/version so open tabs can detect a new deploy and reload once.
 const INDEX_RAW = fs.readFileSync(path.join(PUB, 'index.html'));
 const INDEX_VER = crypto.createHash('sha256').update(INDEX_RAW).digest('hex').slice(0, 16);
@@ -1134,6 +1178,8 @@ async function handle(req, res) {
   // Read-only: an open viewer page asks which match is live so it can move to it when
   // the match it is showing has finished. Same search as /live, never a redirect.
   if (p === '/api/live') return send(res, 200, await liveNow());
+  // Is the organiser's channel live right now? Public, read-only, cached a minute.
+  if (p === '/api/ytlive') return send(res, 200, await ytLiveNow());
 
   // ---------- live viewer count (organiser console only) ----------
   // POST is the public heartbeat from an open viewer page; GET is the organiser-only
