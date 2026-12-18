@@ -1800,13 +1800,19 @@ async function handle(req, res) {
     const ninja = source === 'ninja' && raw ? engine.ninjaViewUrl(raw) : '';
     if (source === 'youtube' && vid === null) return send(res, 400, {error:'That does not look like a YouTube link.'});
     if (source === 'ninja' && raw && !ninja) return send(res, 400, {error:'Paste the HTTPS vdo.ninja VIEW link, not a camera, room or director link.'});
+    // The picture shape is saved with the match so a viewer never touches a control: the
+    // organiser picks portrait or landscape once, next to the camera shape he already picks.
+    const shape = body.shape === 'landscape' ? 'landscape' : (body.shape === 'portrait' ? 'portrait' : null);
     const config = Object.assign({}, m.config);
-    delete config.videoId; delete config.ninjaView;
-    if (vid) config.videoId = vid;
-    if (ninja) config.ninjaView = ninja;
+    if (Object.prototype.hasOwnProperty.call(body, 'video')) {
+      delete config.videoId; delete config.ninjaView;
+      if (vid) config.videoId = vid;
+      if (ninja) config.ninjaView = ninja;
+    }
+    if (shape) config.videoShape = shape;
     await store.setConfig(m.id, config, true);
     const m2 = await store.get(m.id);
-    return send(res, 200, {ok:true,videoId:vid||null,ninjaView:ninja||null,rev:m2?m2.rev:undefined});
+    return send(res, 200, {ok:true,videoId:config.videoId||null,ninjaView:config.ninjaView||null,videoShape:config.videoShape||null,rev:m2?m2.rev:undefined});
   }
   if (req.method === 'POST' && p === '/api/matches') {
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();

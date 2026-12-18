@@ -70,6 +70,16 @@ label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-weigh
 .opt:active{background:#ffffff26}.opt.on{background:var(--g);color:#05221b}
 .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pills .opt{width:auto;margin:0;padding:10px 14px;font-size:14px}
 .vidwrap{position:relative;width:100%;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000}.vidwrap iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+/* A phone held upright sends a portrait stream, and a 16:9 box turns that into a narrow
+   strip with black down both sides. On a laptop the box now takes the shape of the stream
+   itself: the page reads the stream's own thumbnail, which YouTube letterboxes to match the
+   picture, and picks portrait or landscape from it. The picture is never cropped or
+   stretched, because the box changes and the player fills it. The phone is untouched: this
+   only applies from 900px up, and the phone card keeps the shape it has today. */
+@media(min-width:900px){
+  .vidwrap.yt-portrait{padding-top:0;height:0;padding-bottom:177.78%;width:min(100%,calc(58vh * .5625));margin:0 auto}
+  .vidwrap.yt-landscape{padding-top:56.25%}
+}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#ff3d5e;color:#fff;padding:11px 16px;border-radius:14px;font-weight:700;font-size:14px;z-index:40;max-width:90vw;text-align:center}
 .toast.ok{background:var(--g);color:#05221b}
 .res{background:linear-gradient(135deg,#1fe0a033,#12a3d833);border:1px solid var(--g);border-radius:18px;padding:14px 16px;font-weight:800;text-align:center;margin-bottom:12px}
@@ -178,6 +188,7 @@ h2,.mh h2{color:#241047;-webkit-text-fill-color:#241047;background:none}
 .lg{color:#fff}.lg.l1{color:#3a0b1c}
 .stick .tabs button{color:#ead9ff}.stick .tabs button.on{color:#fff;border-bottom-color:#ffc43d}
 .stp{background:#fff3d1;color:#6d5a1a;border-color:#e6c76e}.stp.lv{background:#ffe0e8;color:#b0173f;border-color:#f08aa5}.stp.fin{background:#d9f7ec;color:#0b6b52;border-color:#6fd3b3}
+.stp.final{background:linear-gradient(135deg,#ffe6a1,#ffcf5c);color:#5b3f00;border:1px solid #d9a52e;letter-spacing:1.4px;box-shadow:0 2px 8px #b8860b33}
 .mh .sub{color:#6d6791}
 .btn{color:#1b1740}.g0{background:#fff;border:1px solid #e6c76e}.g1{background:#fff6dc;border:1px solid #e6c76e}
 .g4{background:linear-gradient(135deg,#0d8bd9,#14c8a0);color:#fff}.g6{background:linear-gradient(135deg,#7a3cff,#e91e8c);color:#fff}.gw{background:linear-gradient(135deg,#d6284f,#ff7a18);color:#fff}
@@ -409,6 +420,109 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
 @media (prefers-reduced-motion:reduce){
   #celburst .celglow,#celburst .celring,#celburst .celspark{display:none}
 }
+/* ---------- the winning moment (18 Dec) ----------
+   The same burst, in gold, for the moment the match is decided: the trophy, the team that
+   won and the margin, over the whole screen for about two seconds. It is keyed on the
+   result appearing, so it fires once and a page opened after the match celebrates
+   nothing. Practice and test matches never get it. */
+#celburst.cel-win .celglow{background:radial-gradient(circle,#ffd166cc,#ffd16644 45%,#ffd16600 72%)}
+#celburst.cel-win .celring{border-color:#ffcf5c}
+#celburst.cel-win .cellabel{display:flex;flex-direction:column;align-items:center;gap:.8vmin;background:none;box-shadow:none;padding:0;white-space:normal;color:#6b4100;max-width:94vw}
+#celburst.cel-win .celtrophy{font-size:clamp(62px,19vmin,180px);line-height:1;filter:drop-shadow(0 12px 34px #b8860b66)}
+#celburst.cel-win .celteam{font-size:clamp(20px,6vmin,58px);font-weight:900;letter-spacing:.02em;text-transform:uppercase;max-width:94vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(180deg,#8a5a00,#d69a17);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+#celburst.cel-win .celmargin{font-size:clamp(13px,2.6vmin,26px);font-weight:800;color:#7a5a17;text-transform:none;letter-spacing:0}
+/* ---------- champions card (18 Dec) ----------
+   After the match is decided: the trophy, the winning team, both scores and the margin, in
+   the gold of the match report card, with one tap to save it as a picture for the groups.
+   It is built only when the match has a result, and never for a practice or test match. */
+.champ{margin-top:16px;padding:0;overflow:hidden;border:1px solid #e7d09a;background:linear-gradient(160deg,#fffaf0,#fdf2d4);border-radius:16px;box-shadow:0 10px 26px #b8860b1f}
+.champ-top{display:flex;align-items:center;gap:14px;padding:18px 18px 8px}
+.champ-tr{width:56px;height:56px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:26px;background:linear-gradient(140deg,#ffe6a1,#e8b23a);box-shadow:0 6px 16px #b8860b33;border:1px solid #d9a52e}
+.champ-top small{font-size:10px;letter-spacing:1.7px;color:#a58543;font-weight:800}
+.champ-top h2{margin:2px 0 0;font-size:22px;line-height:1.15;color:#6c5127;background:none;-webkit-text-fill-color:#6c5127;letter-spacing:-.2px}
+.champ-rows{padding:4px 18px 0}
+.chrow{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid #f1e6ca;color:#6c5127}
+.chrow:last-child{border-bottom:0}
+.chrow span{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrow b{font-size:19px;color:#5b4519}
+.chrow small{color:#9a8862;font-size:11px;white-space:nowrap}
+.chrow.on span:before{content:"\1F3C6\00a0";font-size:12px}
+.champ-line{padding:12px 18px 0;font-weight:800;color:#8a6a1e;font-size:15px}
+.champ-actions{display:flex;gap:10px;padding:14px 18px 18px}
+.champ-actions .btn{flex:1;margin:0;min-width:0}
+/* ---------- the finals card on the home page (18 Dec) ----------
+   Denny: "let the card be big and like heavy fight matches". Deep bronze face with gold
+   foil type, the word FINALS set large, both finals named and the date in full. It sits
+   under the scores, never above them, so a live match is never pushed off the first screen,
+   and it removes itself after the day it announces. */
+.finalscard{position:relative;overflow:hidden;margin-top:16px;padding:16px 18px 17px;border-radius:16px;
+ background:linear-gradient(150deg,#8a5a12 0%,#6b4400 42%,#4a2f00 100%);border:1px solid #a97c1e;
+ box-shadow:0 14px 30px #4a2f0040,inset 0 1px 0 #ffe9a866}
+.finalscard:before{content:"";position:absolute;top:-60%;left:-30%;width:44%;height:230%;transform:rotate(18deg);
+ background:linear-gradient(90deg,transparent,#ffffff00 10%,#ffe9a85c 48%,#ffffff00 88%,transparent);pointer-events:none}
+.finalscard .fctop{display:flex;align-items:center;gap:8px}
+.finalscard .fckick{font-size:10px;letter-spacing:.28em;font-weight:900;color:#ffd97a;opacity:.9}
+.finalscard .fctag{margin-left:auto;font-size:10px;letter-spacing:.16em;font-weight:900;color:#3d2600;
+ background:linear-gradient(135deg,#fff8dc,#e0a92e 55%,#ffe9a8);border-radius:20px;padding:3px 9px}
+.finalscard .fctitle{display:block;margin:6px 0 2px;font-size:40px;line-height:.98;font-weight:900;letter-spacing:.04em;
+ background:linear-gradient(180deg,#fff6d5 0%,#ffd97a 46%,#c9932a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+ text-shadow:0 1px 0 #ffffff1a}
+.finalscard .fcwho{display:block;margin-top:6px;font-size:15px;font-weight:900;color:#ffeec2;letter-spacing:.01em}
+.finalscard .fcdate{display:block;margin-top:3px;font-size:12px;letter-spacing:.16em;font-weight:800;color:#e8c268}
+@media(max-width:699px){
+ .finalscard{margin-top:12px;padding:13px 14px 14px;border-radius:13px}
+ .finalscard .fctitle{font-size:31px}
+ .finalscard .fcwho{font-size:13.5px}
+ .finalscard .fcdate{font-size:10.5px;letter-spacing:.13em}
+}
+/* ---------- squad cards on the team roster (18 Dec, Denny picked version B) ----------
+   The roster page used to be a plain numbered table. Above the table, and never instead
+   of it, each player now gets a deep gold card: metal ring with the team colour inside,
+   his name, his department when the tournament publishes one, and a foil C or VC badge.
+   The table underneath still carries every employee ID and department, so nothing the
+   organiser uses is lost. CSS only; the shine is one slow sweep per card, staggered, and
+   it stops completely when the phone asks for reduced motion. */
+html:not(.pd) .rosterpage{max-width:1080px;margin:0 auto}
+.rohead{flex-wrap:wrap}
+.rohead b{flex:1 1 220px;min-width:0}
+.rohead .btn{width:auto;flex:0 0 auto}
+@media(max-width:699px){.rohead{gap:8px}.rohead .btn{width:100%;flex:1 1 100%}}
+.squadgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:12px;margin:14px 0 18px}
+.sqcard{position:relative;display:flex;align-items:center;gap:11px;border-radius:14px;padding:12px 12px;overflow:hidden;isolation:isolate;
+ background:linear-gradient(150deg,#f9e7b6 0%,#e8c268 34%,#c08f24 72%,#9c6f14 100%);border:1px solid #9c6f14;
+ box-shadow:0 10px 24px #8a5a0038,inset 0 1px 0 #fff4cd}
+.sqcard:before{content:"";position:absolute;top:-70%;left:0;width:17%;height:260%;transform:translateX(-200%) rotate(18deg);z-index:0;
+ background:linear-gradient(90deg,transparent,#ffffff00 8%,#ffffffd9 50%,#ffffff00 92%,transparent);
+ opacity:.95;animation:sqshine 7s cubic-bezier(.35,0,.65,1) infinite;animation-delay:calc(var(--i,0) * .45s)}
+.sqcard:after{content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;z-index:2;box-shadow:inset 0 1px 0 #fffdf0,inset 0 -1px 0 #8a5a0033}
+@keyframes sqshine{0%{transform:translateX(-200%) rotate(18deg)}16%{transform:translateX(520%) rotate(18deg)}100%{transform:translateX(520%) rotate(18deg)}}
+.sqcard.cap{background:linear-gradient(150deg,#ffeec2 0%,#e6b445 30%,#b8860b 68%,#7d5507 100%);border-color:#7d5507;
+ box-shadow:0 12px 28px #7d550759,inset 0 1px 0 #fff8dc}
+.sqcard .pini{position:relative;z-index:1;flex:none;width:50px;height:50px;padding:4px;border-radius:50%;display:grid;place-items:center;
+ background:conic-gradient(from 215deg,#5f3d00,#ffe9a8 10%,#c9932a 26%,#fff6d5 44%,#8a5a00 60%,#ffd97a 76%,#5f3d00 92%)}
+.sqcard .pfill{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;font-weight:900;font-size:15px;letter-spacing:.5px;color:#fffaf0;
+ background:radial-gradient(120% 120% at 30% 20%,#19c6dd,#0b7f97 70%,#075e70);box-shadow:inset 0 2px 4px #ffffff59,inset 0 -3px 6px #003a4433}
+.sqcard .pmeta{position:relative;z-index:1;min-width:0}
+.sqcard .pmeta b{display:block;font-size:16px;font-weight:900;color:#4a2f00;text-shadow:0 1px 0 #ffeec2,0 -1px 0 #6b440033;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+.sqcard .pmeta span{display:block;font-size:11px;margin-top:2px;color:#5f4108;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqcard .prole{position:absolute;z-index:3;top:8px;right:8px;font-style:normal;font-size:9px;font-weight:900;letter-spacing:.8px;color:#3d2600;
+ background:linear-gradient(135deg,#ffe9a8,#c9932a 45%,#8a5a00 80%,#ffd97a);border:1px solid #5f3d00;border-radius:20px;padding:2.5px 8px;overflow:hidden;
+ box-shadow:inset 0 1px 0 #fff6d5,0 2px 4px #5f3d0044}
+.sqcard .prole.c{background:linear-gradient(135deg,#fff8dc,#e0a92e 40%,#7d5507 85%,#ffe9a8);font-size:9.5px}
+.sqcard .prole:after{content:"";position:absolute;top:-30%;left:-40%;width:50%;height:170%;transform:rotate(18deg);
+ background:linear-gradient(90deg,transparent,#ffffffcc,transparent);opacity:.8}
+@media (prefers-reduced-motion:reduce){.sqcard:before{animation:none;opacity:.28;transform:translateX(-40%) rotate(18deg)}}
+@media(max-width:699px){
+ .squadgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+ .sqcard{padding:10px;gap:9px;border-radius:12px}
+ .sqcard .pini{width:40px;height:40px;padding:3px}
+ .sqcard .pfill{font-size:12px}
+ .sqcard .pmeta b{font-size:12.5px;white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ .sqcard .pmeta span{font-size:9.5px}
+ .sqcard .prole{top:6px;right:6px;font-size:8px;padding:2px 6px}
+ .sqcard .prole.c{font-size:8.5px}
+}
+@media(max-width:699px){.champ-top{padding:14px 14px 6px;gap:11px}.champ-tr{width:46px;height:46px;font-size:22px}.champ-top h2{font-size:19px}.champ-rows{padding:2px 14px 0}.champ-line{padding:10px 14px 0;font-size:14px}.champ-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px 14px}}
 
 /* ---------- viewer scorecard layout (17 Dec): scores left, one action box right ---------- */
 .mk-grid{display:grid;gap:18px;align-items:start}
@@ -424,6 +538,48 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
   .mk-grid{grid-template-columns:1fr;grid-template-areas:"score" "side" "rest"}
   .mk-score{grid-area:score}.mk-rest{grid-area:rest}.kcl-side{grid-area:side}
 }
+/* ---------- desktop viewer: use the width and lift the scorecard (18 Dec) ----------
+   Denny, 18 Dec: on a laptop the page read as half empty - a wide empty band sat to the
+   right of the KCL title, the match band was tall with an empty middle, and the scorecard
+   started low. Desktop only. Every phone rule above is untouched, and nothing is taken
+   away: the alerts, Telegram, watch, share, report and save buttons are all still here,
+   they just start higher, in the right column beside the title.
+   1100 and up gets the two columns; 1250 and up also compacts the match band, because
+   below that the band needs the full width to keep its line of team names unbroken. */
+@media(min-width:1100px){
+  html:not(.pd) body:has(.dsk.vw) #app.wrap{
+    display:grid;grid-template-columns:minmax(0,1fr) 308px;
+    grid-template-areas:"top side" "tick side" "band side" "score side" "rest side" "foot foot";
+    column-gap:26px;row-gap:0;align-items:start;max-width:1360px;
+  }
+  html:not(.pd) body:has(.dsk.vw) #app.wrap>.dsk,
+  html:not(.pd) body:has(.dsk.vw) #app.wrap>.dsk>.dl,
+  html:not(.pd) body:has(.dsk.vw) #app.wrap>.dsk>.dl>.mk-grid{display:contents}
+  html:not(.pd) body:has(.dsk.vw) #app.wrap>.top{grid-area:top;padding-bottom:6px}
+  html:not(.pd) body:has(.dsk.vw) #kcl-tick{grid-area:tick}
+  html:not(.pd) body:has(.dsk.vw) .stick{grid-area:band;margin:8px 0 0}
+  html:not(.pd) body:has(.dsk.vw) .mk-score{grid-area:score}
+  html:not(.pd) body:has(.dsk.vw) .mk-rest{grid-area:rest;margin-top:18px}
+  html:not(.pd) body:has(.dsk.vw) .kcl-side{grid-area:side;position:sticky;top:16px;margin-top:6px}
+  html:not(.pd) body:has(.dsk.vw) .foot{grid-area:foot;margin-top:22px}
+}
+@media(min-width:1250px){
+  /* the band: title and tabs on one line, the two scores on the next, and the small
+     "v overs a side" line tucked in beside the title instead of on a line of its own */
+  html:not(.pd) body:has(.dsk.vw) .stick{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"head tabs" "mini mini";column-gap:18px;align-items:center;
+    padding:8px 14px 2px;
+  }
+  html:not(.pd) body:has(.dsk.vw) .stick .mhead{grid-area:head;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;padding:0;min-width:0}
+  html:not(.pd) body:has(.dsk.vw) .stick .mrow{padding:0;gap:9px;justify-content:flex-start}
+  html:not(.pd) body:has(.dsk.vw) .stick .msub{margin:0;min-width:0;flex:1 1 auto}
+  html:not(.pd) body:has(.dsk.vw) .stick .mupd{margin:0;white-space:nowrap}
+  html:not(.pd) body:has(.dsk.vw) .stick .tabs{grid-area:tabs;justify-self:end;max-width:none;margin:0}
+  html:not(.pd) body:has(.dsk.vw) .stick .tabs button{padding:9px 12px;white-space:nowrap}
+  html:not(.pd) body:has(.dsk.vw) .stick .mini{grid-area:mini;padding:4px 0 6px;justify-content:center;gap:26px}
+}
+
 .kcl-side{background:linear-gradient(172deg,#fffdf5,#fdf2d4);border:1px solid #e7d09a;border-radius:16px;box-shadow:0 10px 26px #b8860b1f;padding:12px;margin-top:6px}
 .kcl-side .card,.kcl-side .kcl-al{box-shadow:none!important;margin:0 0 10px!important;border-radius:12px}
 .kcl-side .card:before{display:none}
@@ -890,6 +1046,65 @@ function buildCardImage(S){
   draw(false);
   return cv;
 }
+/* The champions card as a picture: gold, the trophy, the team, both scores and the
+   margin. Drawn on a canvas so it saves as one PNG that can go straight into a group. */
+function drawTrophy(ctx,cx,cy,s,color){
+  ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineWidth=Math.max(2,s*.06);
+  ctx.beginPath();ctx.moveTo(cx-s*.34,cy-s*.46);ctx.lineTo(cx+s*.34,cy-s*.46);
+  ctx.quadraticCurveTo(cx+s*.34,cy+s*.02,cx,cy+s*.14);
+  ctx.quadraticCurveTo(cx-s*.34,cy+s*.02,cx-s*.34,cy-s*.46);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.arc(cx-s*.40,cy-s*.30,s*.15,Math.PI*.55,Math.PI*1.62);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx+s*.40,cy-s*.30,s*.15,Math.PI*1.38,Math.PI*.45);ctx.stroke();
+  ctx.fillRect(cx-s*.055,cy+s*.13,s*.11,s*.19);
+  ctx.beginPath();ctx.moveTo(cx-s*.24,cy+s*.40);ctx.lineTo(cx+s*.24,cy+s*.40);ctx.lineTo(cx+s*.17,cy+s*.31);ctx.lineTo(cx-s*.17,cy+s*.31);ctx.closePath();ctx.fill();
+}
+function buildChampionsImage(){
+  var c=S.config,st=S.state,r=st.result||{};
+  var W=1000,H=760,cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;
+  var ctx=cv.getContext('2d');ctx.scale(2,2);
+  var F=function(w,sz){return w+' '+sz+'px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif'};
+  function rr(x,y,w,h,rad){ctx.beginPath();ctx.moveTo(x+rad,y);ctx.arcTo(x+w,y,x+w,y+h,rad);ctx.arcTo(x+w,y+h,x,y+h,rad);ctx.arcTo(x,y+h,x,y,rad);ctx.arcTo(x,y,x+w,y,rad);ctx.closePath()}
+  function fit(t,max){t=String(t==null?'':t);if(ctx.measureText(t).width<=max)return t;while(t.length>1&&ctx.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'}
+  var g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#fffdf6');g.addColorStop(.55,'#fdf2d4');g.addColorStop(1,'#f7e3b0');
+  ctx.fillStyle=g;rr(0,0,W,H,0);ctx.fill();
+  var hg=ctx.createLinearGradient(0,0,W,220);hg.addColorStop(0,'#ffe6a1');hg.addColorStop(.6,'#f5cf74');hg.addColorStop(1,'#e2ab33');
+  ctx.fillStyle=hg;rr(0,0,W,230,0);ctx.fill();
+  drawTrophy(ctx,W/2,86,120,'#7a5312');
+  ctx.textAlign='center';
+  ctx.fillStyle='#6b4100';ctx.font=F(800,17);ctx.fillText('KCL (KPD CRICKET LEAGUE)',W/2,182);
+  ctx.font=F(900,40);ctx.fillStyle='#5b3f00';ctx.fillText((FINAL_IDS&&FINAL_IDS[id])?'CHAMPIONS':'WINNERS',W/2,224);
+  ctx.textAlign='left';
+  var win=(r.winner!=null&&c.teams&&c.teams[r.winner])?c.teams[r.winner].name:'';
+  ctx.fillStyle='#3d2a00';ctx.font=F(900,52);
+  ctx.fillText(fit(win||'Match finished',W-120),60,318);
+  var rows=(st.innings||[]).slice(0,2).filter(function(x){return x&&(x.balls>0||x.summary||x.done||(x.ballLog&&x.ballLog.length))});
+  var y=372;
+  rows.forEach(function(x){
+    var isW=(r.winner!=null&&x.bat===r.winner);
+    ctx.fillStyle=isW?'#fff8e6':'#fffdf7';rr(56,y-34,W-112,74,16);ctx.fill();
+    ctx.strokeStyle=isW?'#d9a52e':'#efe2c2';ctx.lineWidth=2;rr(56,y-34,W-112,74,16);ctx.stroke();
+    ctx.fillStyle='#3d2a00';ctx.font=F(800,24);ctx.fillText(fit((isW?'🏆 ':'')+(x.batName||''),W-330),80,y+12);
+    ctx.font=F(900,30);var sc=x.runs+'/'+x.wkts;ctx.fillText(sc,W-80-ctx.measureText(sc).width,y+10);
+    ctx.font=F(600,15);ctx.fillStyle='#8a7650';var ov='('+x.overs+' ov)';ctx.fillText(ov,W-80-ctx.measureText(ov).width,y+30);
+    y+=92;
+  });
+  ctx.fillStyle='#8a6a1e';ctx.font=F(900,26);ctx.textAlign='center';
+  ctx.fillText(fit(r.text||'Match finished',W-120),W/2,y+34);
+  ctx.fillStyle='#a58543';ctx.font=F(700,16);
+  ctx.fillText(fit((c.date?niceDate(c.date)+' · ':'')+c.teams[0].name+' v '+c.teams[1].name+' · '+c.overs+' overs a side',W-120),W/2,y+72);
+  ctx.fillStyle='#b58b37';ctx.font=F(600,14);ctx.fillText('Developed by Anthony Dennis',W/2,H-26);
+  return cv;
+}
+function downloadChampionsImage(){
+  if(!S)return;
+  var cv;try{cv=buildChampionsImage()}catch(e){toast('Could not create the card');return}
+  cv.toBlob(function(b){
+    if(!b){toast('Could not create the card');return}
+    var nm=(S.config.title||'KCL').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')+(S.config.date?'-'+S.config.date:'')+'-winners.jpg';
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);toast('Card saved',1);
+  },'image/jpeg',0.92);
+}
 function downloadImage(){
   if(!S)return;
   var cv;
@@ -901,7 +1116,15 @@ function downloadImage(){
   },'image/png');
 }
 
-document.addEventListener('click',function(e){if(e.target&&e.target.id==='dlrep')downloadReport();if(e.target&&e.target.id==='dlimg')downloadImage();if(e.target&&e.target.id==='dlbk')dlBackup('/api/matches/'+id+'/backup',Object.assign({'x-scorer-key':key||''},(function(){var d=null;try{d=localStorage.getItem('sdev_'+id)}catch(e){};return d?{'x-scorer-device':d}:{}})(),orgSess()?{'x-org-session':orgSess()}:{}),'match-backup-'+id);if(e.target&&e.target.id==='dltb'){var o=tList().filter(function(t){return t.id===id})[0];dlBackup('/api/tournaments/'+id+'/backup',o?{'x-org-key':o.key}:{'x-org-session':orgSess()},'tournament-backup-'+id)}});
+document.addEventListener('click',function(e){
+  if(e.target&&e.target.id==='chshare'){
+    var u=location.origin+'/m/'+id,txt=(S&&S.state&&S.state.result?S.state.result.text+' · ':'')+'KCL (KPD Cricket League)';
+    if(navigator.share)navigator.share({title:'KCL (KPD Cricket League)',text:txt,url:u}).catch(function(){});
+    else if(navigator.clipboard)navigator.clipboard.writeText(txt+' '+u).then(function(){toast('Copied',1)});
+    return;
+  }
+  if(e.target&&e.target.id==='chimg'){downloadChampionsImage();return}
+  if(e.target&&e.target.id==='dlrep')downloadReport();if(e.target&&e.target.id==='dlimg')downloadImage();if(e.target&&e.target.id==='dlbk')dlBackup('/api/matches/'+id+'/backup',Object.assign({'x-scorer-key':key||''},(function(){var d=null;try{d=localStorage.getItem('sdev_'+id)}catch(e){};return d?{'x-scorer-device':d}:{}})(),orgSess()?{'x-org-session':orgSess()}:{}),'match-backup-'+id);if(e.target&&e.target.id==='dltb'){var o=tList().filter(function(t){return t.id===id})[0];dlBackup('/api/tournaments/'+id+'/backup',o?{'x-org-key':o.key}:{'x-org-session':orgSess()},'tournament-backup-'+id)}});
 function dlBackup(url,hd,nm){
   fetch(url,{headers:hd}).then(function(r){return r.json().then(function(j){if(!r.ok){toast(j.error||'Could not download');return}
     var b=new Blob([JSON.stringify(j,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm+'-'+todayStr()+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);toast('Backup downloaded',1)})},function(){toast('Network problem. Try again.')});
@@ -1277,6 +1500,20 @@ function wireNinjaPreview(){
     }).catch(function(){b.disabled=false;state.textContent='Could not check sign-in. Try again when connected.'});
   };
 }
+/* The finals card. It shows on the two days it means something and then removes itself:
+   nothing to switch off afterwards. The weekday is checked against the date so it cannot
+   drift to the wrong day. */
+function finalsCardHtml(){
+  var now=new Date();
+  if(now.getFullYear()!==2026||now.getMonth()!==11)return '';
+  var day=now.getDate();
+  if(day!==18&&day!==19)return '';
+  var when=day===19?'TODAY':'TOMORROW';
+  return '<div class="finalscard"><div class="fctop"><span class="fckick">KCL</span><span class="fctag">'+when+'</span></div>'
+    +'<b class="fctitle">FINALS</b>'
+    +'<span class="fcwho">Men\'s Final \u00b7 Women\'s Final</span>'
+    +'<span class="fcdate">SATURDAY 19 DECEMBER 2026</span></div>';
+}
 function viewPane(){
   // The same "Watch live on YouTube" card as the match Live tab, at the top of the
   // Viewer tab, so anyone who opens the app can reach the live stream straight away.
@@ -1285,7 +1522,7 @@ function viewPane(){
   // Viewer tab. Groups are never built from this device's saved tournament memory
   // (ct_list / ct_view): a tournament hidden with that switch used to keep showing
   // here on every device that had opened its calendar link before.
-  h+='</div><span class="mut" id="vexp" style="display:none">No sign-in, nothing to create. Open the match link or calendar link the organiser shared - live scores, commentary and results update by themselves. Got a link on WhatsApp? Tap it, or paste it in the Open a link box below.</span>';
+  h+='</div>'+finalsCardHtml()+'<span class="mut" id="vexp" style="display:none">No sign-in, nothing to create. Open the match link or calendar link the organiser shared - live scores, commentary and results update by themselves. Got a link on WhatsApp? Tap it, or paste it in the Open a link box below.</span>';
   h+='<button class="btn sec small" style="margin-top:10px" data-go="olink">Open a shared link</button>';
   h+='<div style="margin-top:16px;text-align:center"><a href="/launch">✨ Grand opening ceremony</a></div>';
   return h;
@@ -1491,10 +1728,42 @@ function tPollStart(){
 function shiftMonth(d){if(!ym)ym=(selDay?selDay.slice(0,7):todayStr().slice(0,7));var p=ym.split('-'),y=+p[0],m=+p[1]-1+d;y+=Math.floor(m/12);m=((m%12)+12)%12;ym=y+'-'+pad2(m+1);selDay=null;renderT()}
 function teamNameLink(name,ref){return ref?'<a style="color:inherit;text-decoration:underline" href="/t/'+esc(ref.tournamentId)+'?roster=1&amp;team='+esc(ref.id)+'">'+esc(name)+'</a>':esc(name)}
 function scoreTeamLink(name){var ix=S.config.teams.findIndex(function(t){return t.name===name});return teamNameLink(name,ix>=0&&S.teamRefs?S.teamRefs[ix]:null)}
+/* ---------- the final (18 Dec) ----------
+   The app carries no "final" flag and the organiser side is not being changed tonight, so
+   the final is worked out from the tournament's own match list: a match whose title says
+   final (quarter and semi finals excluded), or the only match on the tournament's latest
+   date. A league night with several matches on one date can therefore never be labelled
+   the final by accident. */
+function isFinalTitle(t){
+  t=String(t||'');
+  return /\bfinals?\b/i.test(t)&&!/quarter|semi|qualif/i.test(t);
+}
+function finalIds(matches){
+  var out={};
+  if(!matches||!matches.length)return out;
+  matches.forEach(function(m){if(m&&m.id&&isFinalTitle(m.title))out[m.id]=1});
+  var last='';
+  matches.forEach(function(m){if(m&&m.date&&m.date>last)last=m.date});
+  if(last){
+    var on=matches.filter(function(m){return m&&m.date===last});
+    if(on.length===1&&on[0].id)out[on[0].id]=1;
+  }
+  return out;
+}
+var finalCacheKey=null,finalCache={};
+function finalSet(){
+  try{
+    if(!T||!T.matches||!T.matches.length)return finalCache;
+    var k=T.id+':'+T.matches.length+':'+(T.matches[T.matches.length-1]||{}).id;
+    if(k!==finalCacheKey){finalCacheKey=k;finalCache=finalIds(T.matches)}
+    return finalCache;
+  }catch(e){return {}}
+}
 function matchCard(m){
+  var isFin=!!finalSet()[m.id];
   var st=m.status==='live'?'<span class="stp lv"><i></i>LIVE</span>':m.status==='done'?'<span class="stp fin">RESULT</span>':'<span class="stp">UPCOMING</span>';
   var rows=m.innings.length?m.innings.map(function(i){return '<div class="mrow"><span class="team"><em class="lg l'+(m.teams[0]===i.team?0:1)+'">'+esc(ini(i.team))+'</em><span>'+teamNameLink(i.team,m.teamRefs&&m.teamRefs[m.teams.indexOf(i.team)])+'</span></span><b>'+i.runs+'/'+i.wkts+' <small class="mut">('+esc(i.overs)+')'+(i.superOver?' · SO '+i.superOver:'')+'</small></b></div>'}).join(''):'<div class="mrow"><span class="team"><em class="lg l0">'+esc(ini(m.teams[0]))+'</em><span>'+teamNameLink(m.teams[0],m.teamRefs&&m.teamRefs[0])+'</span></span></div><div class="mrow"><span class="team"><em class="lg l1">'+esc(ini(m.teams[1]))+'</em><span>'+teamNameLink(m.teams[1],m.teamRefs&&m.teamRefs[1])+'</span></span></div>';
-  return '<div class="mc '+(m.status==='live'?'liv':m.status==='done'?'don':'')+'"><div class="row mtop"><a class="mut" href="/m/'+esc(m.id)+'">'+esc(m.title)+(m.date?' · '+esc(niceDate(m.date)):'')+'</a>'+st+'</div>'+rows+(m.result?'<div class="stl win" style="margin-top:8px">'+esc(m.result)+'</div>':'')+'</div>';
+  return '<div class="mc '+(m.status==='live'?'liv':m.status==='done'?'don':'')+'"><div class="row mtop"><a class="mut" href="/m/'+esc(m.id)+'">'+esc(m.title)+(m.date?' · '+esc(niceDate(m.date)):'')+'</a>'+(isFin?'<span class="stp final">FINAL</span>':'')+st+'</div>'+rows+(m.result?'<div class="stl win" style="margin-top:8px">'+esc(m.result)+'</div>':'')+'</div>';
 }
 /* ---------- instant calendar ----------
    The calendar used to show a full-screen "Loading calendar..." until the tournament
@@ -1567,7 +1836,7 @@ function renderT(){
 function videoCard(){
   if(mode!=='s'||!S||!hasMatchMedia())return'';
   var ninja=S.config&&ninjaViewUrl(S.config.ninjaView),cv=ninja||((S.config&&S.config.videoId)?('https://www.youtube.com/watch?v='+S.config.videoId):'');
-  return '<h1>Public match video</h1><div class="card"><label>Video source</label><select id="vidsource"><option value="youtube"'+(!ninja?' selected':'')+'>YouTube</option><option value="ninja"'+(ninja?' selected':'')+'>VDO.Ninja VIEW link</option></select><label>Viewing link</label><input id="vidu" type="url" autocomplete="off" placeholder="YouTube link or https://vdo.ninja/?view=..." value="'+esc(cv)+'"><div class="mut" style="font-size:12.5px;margin-top:6px">Saving publishes this viewing link to everyone opening this match. Only share an agreed camera feed. Never paste a camera/push, room or director link. One source at a time; saving replaces the previous public video. The private Organiser preview is separate.</div><div class="mut" style="font-size:12.5px;margin-top:8px">VDO.Ninja: keep the camera phone awake and connected. Each viewer can add upload load on the camera phone; test a small audience first. For a large audience, use YouTube. Clear the public link when finished and stop capture on the phone too.</div><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn sec" id="vidclr">Clear public video</button><button class="btn pri" id="vidsv">Publish viewing link</button></div></div>';
+  return '<h1>Public match video</h1><div class="card"><label>Video source</label><select id="vidsource"><option value="youtube"'+(!ninja?' selected':'')+'>YouTube</option><option value="ninja"'+(ninja?' selected':'')+'>VDO.Ninja VIEW link</option></select><label>Viewing link</label><input id="vidu" type="url" autocomplete="off" placeholder="YouTube link or https://vdo.ninja/?view=..." value="'+esc(cv)+'"><div class="mut" style="font-size:12.5px;margin-top:6px">Saving publishes this viewing link to everyone opening this match. Only share an agreed camera feed. Never paste a camera/push, room or director link. One source at a time; saving replaces the previous public video. The private Organiser preview is separate.</div><div class="mut" style="font-size:12.5px;margin-top:8px">VDO.Ninja: keep the camera phone awake and connected. Each viewer can add upload load on the camera phone; test a small audience first. For a large audience, use YouTube. Clear the public link when finished and stop capture on the phone too.</div><label style="margin-top:12px">Picture shape on a laptop</label><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="btn sec" id="vshapeP" aria-pressed="'+((S.config&&S.config.videoShape==='landscape')?'false':'true')+'">Portrait'+((S.config&&S.config.videoShape==='landscape')?'':' ✓')+'</button><button class="btn sec" id="vshapeL" aria-pressed="'+((S.config&&S.config.videoShape==='landscape')?'true':'false')+'">Landscape'+((S.config&&S.config.videoShape==='landscape')?' ✓':'')+'</button></div><div class="mut" style="font-size:12.5px;margin-top:6px">How the player is shaped for viewers on a laptop. Portrait is the default because the camera phone is held upright at the ground. The phone layout is not affected. Saved with this match, so a viewer never has to touch anything.</div><div class="grid" style="grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn sec" id="vidclr">Clear public video</button><button class="btn pri" id="vidsv">Publish viewing link</button></div></div>';
 }
 document.addEventListener('click',function(e){
   var b=e.target&&e.target.closest?e.target.closest('[data-lko],[data-lkc],[data-lkh]'):null;if(!b)return;
@@ -1576,6 +1845,19 @@ document.addEventListener('click',function(e){
   else{if(navigator.share)navigator.share({title:'KCL (KPD Cricket League)',url:b.getAttribute('data-lkh')}).catch(function(){});else copyTxt(b.getAttribute('data-lkh'))}
 });
 document.addEventListener('click',function(e){
+  if(e.target&&(e.target.id==='vshapeP'||e.target.id==='vshapeL')){
+    if(mode!=='s'||!S||!hasMatchMedia())return;
+    var b2=e.target;b2.disabled=true;
+    var shape=b2.id==='vshapeL'?'landscape':'portrait';
+    api('POST','/api/matches/'+id+'/video',{shape:shape}).then(function(r){
+      b2.disabled=false;
+      if(!r.ok){toast(r.j.error||'Could not save the picture shape');return}
+      S.config.videoShape=(r.j&&r.j.videoShape)||shape;
+      if(typeof r.j.rev==='number')S.rev=r.j.rev;
+      toast('Viewers on a laptop now get '+shape,1);render();
+    }).catch(function(){b2.disabled=false;toast('No connection. Not saved - try again.')});
+    return;
+  }
   if(!e.target||(e.target.id!=='vidsv'&&e.target.id!=='vidclr'))return;
   if(mode!=='s'||!S||!hasMatchMedia())return;
   var inp=document.getElementById('vidu');
@@ -1618,12 +1900,44 @@ function showCreated(j){
    Fires only when a new ball arrives whose result is a four, a six or a wicket.
    A poll that returns the same revision never reaches here, and a page that is
    opened mid-match celebrates nothing: the first ball it sees is only remembered. */
-var celSeen=null,celTimer=null;
+/* The match page learns from the tournament's match list whether this one is the final.
+   One extra read on first load, and a re-render only if the answer changed, so a page that
+   is polling live scores never re-renders on a loop. */
+var FINAL_IDS=null;
+function loadFinalFlag(){
+  if(!(S&&S.inTournament))return;
+  if(FINAL_IDS===null)FINAL_IDS={};
+  api('GET','/api/tournaments/listed').then(function(r){
+    if(!r.ok||!r.j||!r.j.tournaments)return;
+    var list=(r.j.tournaments||[]).slice(0,4);
+    return Promise.all(list.map(function(t){
+      return api('GET','/api/tournaments/'+encodeURIComponent(t.id)).then(function(x){return x.ok?x.j:null}).catch(function(){return null});
+    }));
+  }).then(function(ts){
+    if(!ts)return;
+    var now=false;
+    ts.forEach(function(t){if(t&&finalIds(t.matches||[])[id])now=true});
+    var was=!!FINAL_IDS[id];
+    FINAL_IDS[id]=now?1:0;
+    if(now!==was&&typeof render==='function')render();
+  }).catch(function(){});
+}
+var celSeen=null,celTimer=null,celWasResult=null;
 function celBallOf(st){
   try{var cur=st.state.innings[st.state.cur];if(!cur||!cur.ballLog||!cur.ballLog.length)return null;
     var L=cur.ballLog[cur.ballLog.length-1];return {inn:st.state.cur,ev:L.ev,tok:L.tok,out:L.out}}catch(e){return null}
 }
 function celWatch(){
+  // The result is the moment: one burst with the trophy, then nothing more for this match.
+  var res=!!(S&&S.state&&S.state.result);
+  var prevRes=celWasResult;celWasResult=res;
+  if(prevRes===null)return;                       // a page that opens now only remembers
+  if(res&&!prevRes){
+    var c=S.config||{},r=S.state.result||{};
+    var win=(r.winner!=null&&c.teams&&c.teams[r.winner])?c.teams[r.winner].name:'';
+    if(!(c.demo||!S.inTournament))celFire('win',{team:win||c.title||'',text:r.text||''});
+    return;                                        // the result replaces the last-ball burst
+  }
   var b=celBallOf(S);if(!b)return;
   var prev=celSeen;celSeen=b;
   if(!prev)return;
@@ -1632,13 +1946,20 @@ function celWatch(){
   else if(b.tok==='4')celFire('four');
   else if(b.tok==='W'||b.out)celFire('wicket');
 }
-function celFire(kind){
+function celFire(kind,extra){
   try{
     var el=document.getElementById('celburst');
     if(!el){el=document.createElement('div');el.id='celburst';document.body.appendChild(el)}
     el.className='cel cel-'+kind;
     var h='<span class="celglow"></span><span class="celring"></span><b class="cellabel">'+(kind==='six'?'SIX!':kind==='four'?'FOUR!':'WICKET!')+'</b>';
-    if(kind==='six'){
+    if(kind==='win'){
+      var w=extra||{};
+      h='<span class="celglow"></span><span class="celring"></span><span class="celring r2"></span>'+
+        '<b class="cellabel celwin"><span class="celtrophy">\uD83C\uDFC6</span>'+
+        (w.team?'<span class="celteam">'+esc(w.team)+'</span>':'')+
+        (w.text?'<span class="celmargin">'+esc(w.text)+'</span>':'')+'</b>';
+      for(var k2=0;k2<18;k2++){h+='<span class="celspark" style="--a:'+(k2*20)+'deg;--d:'+(40+(k2%5)*11)+'vmin;animation-delay:'+((k2%6)*40)+'ms"></span>'}
+    } else if(kind==='six'){
       h+='<span class="celring r2"></span>';
       for(var k=0;k<14;k++){h+='<span class="celspark" style="--a:'+(k*25.7)+'deg;--d:'+(34+(k%4)*9)+'vmin;animation-delay:'+((k%5)*35)+'ms"></span>'}
     }
@@ -1652,7 +1973,7 @@ function load(first){
   api('GET','/api/matches/'+id+(S&&!first?'?rev='+S.rev:'')).then(function(r){
     if(!r.ok){err=r.j.error||'Error';if(!S)render();return}
     err=null;lastOk=Date.now();
-    if(!r.j.unchanged){if(!r.j.teamRefs&&S&&S.teamRefs)r.j.teamRefs=S.teamRefs;S=r.j;if(S&&S.canScore===undefined)S.canScore=false;if(!sheetOpenLock())render();celWatch()}else if(mode==='m'||mode==='s')tickLabel();
+    if(!r.j.unchanged){if(!r.j.teamRefs&&S&&S.teamRefs)r.j.teamRefs=S.teamRefs;S=r.j;if(S&&S.canScore===undefined)S.canScore=false;if(!sheetOpenLock())render();celWatch();if(first)loadFinalFlag()}else if(mode==='m'||mode==='s')tickLabel();
     if(mode==='s'&&S&&!fbSub){fbSub=true;fbLive(S.config&&S.config.tid?('tournaments/'+S.config.tid+'/matches/'+id):('practice/'+id),function(){load()})}
 
   }).catch(function(){err='Offline, retrying...';tickLabel()});
@@ -1726,7 +2047,11 @@ function videoCardView(){
 
   var v=(S&&S.config&&S.config.videoId)||window.__ytAuto||'';
   if(!v||!/^[A-Za-z0-9_-]{11}$/.test(v))return'';
-  return '<h1>Live video</h1><div class="card kcl-vidcard" style="padding:10px 10px 12px"><div class="vidwrap"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
+  /* Portrait unless the organiser says otherwise: he films from a phone at the ground, and a
+     portrait stream in a 16:9 box is the narrow strip he complained about. The phone keeps
+     its own box either way; this only changes the shape from 900px up. */
+  var vshape=(S&&S.config&&S.config.videoShape==='landscape')?'':' yt-portrait';
+  return '<h1>Live video</h1><div class="card kcl-vidcard" style="padding:10px 10px 12px"><div class="vidwrap'+vshape+'"><iframe src="https://www.youtube.com/embed/'+v+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Live video"></iframe></div><div class="sub" style="margin-top:8px">Video may run a little behind the score · <a href="https://www.youtube.com/watch?v='+v+'" target="_blank" rel="noopener">Watch on YouTube</a></div></div>';
 }
 function ytLiveCard(){
   return '<div class="card" style="padding:10px 12px"><a class="btn pri" style="text-decoration:none" href="https://www.youtube.com/channel/UCRXHc-KxKjDHUkEr_Yq0OPw/live" target="_blank" rel="noopener"><span class="kcl-long">Watch live on YouTube</span><span class="kcl-short">Watch live</span></a><div class="sub" style="margin-top:8px">Opens our YouTube channel and plays whatever is live now. If nothing is live yet, you will land on the channel page.</div></div>';
@@ -1745,6 +2070,7 @@ window.__ytApply=function(id){
   window.__ytAuto=id;
   try{render()}catch(e){}
 };
+
 function wirePublicNinja(kept){
   var slot=document.getElementById('publicnjplayer'),start=document.getElementById('publicnjstart'),stop=document.getElementById('publicnjstop'),stage=document.getElementById('publicnjstage'),tools=document.getElementById('publicnjtools'),full=document.getElementById('publicnjfull'),shape=document.getElementById('publicnjshape');
   if(!slot)return;
@@ -1757,10 +2083,30 @@ function wirePublicNinja(kept){
   document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&stage.isConnected){stage.classList.remove('expanded');full.textContent='Full screen'}});
 }
 
+/* The card Denny can put in his groups straight after the match: trophy, the winning
+   team, both scores and the margin. Built only when the match has a result, and never for
+   a practice or test match. */
+function championsCard(){
+  try{
+    var st=S&&S.state,c=S&&S.config;
+    if(!st||!c||!st.result)return '';
+    if(c.demo||!S.inTournament)return '';
+    var r=st.result||{};
+    var win=(r.winner!=null&&c.teams&&c.teams[r.winner])?c.teams[r.winner].name:'';
+    var rows=(st.innings||[]).slice(0,2).filter(function(x){return x&&(x.balls>0||x.summary||x.done||(x.ballLog&&x.ballLog.length))}).map(function(x){
+      return '<div class="chrow'+((r.winner!=null&&x.bat===r.winner)?' on':'')+'"><span>'+esc(x.batName||'')+'</span><b>'+x.runs+'/'+x.wkts+'</b><small>('+esc(x.overs)+' ov)</small></div>';
+    }).join('');
+    var fin=!!(FINAL_IDS&&FINAL_IDS[id]);
+    return '<div class="card champ" id="kcl-champ"><div class="champ-top"><span class="champ-tr">\uD83C\uDFC6</span><div><small>'+(fin?'CHAMPIONS':'WINNERS')+'</small><h2>'+esc(win||r.text||'Match finished')+'</h2></div></div>'+
+      (rows?'<div class="champ-rows">'+rows+'</div>':'')+
+      '<div class="champ-line">'+esc(r.text||'')+'</div>'+
+      '<div class="champ-actions"><button class="btn pri" id="chimg">Save this card</button><button class="btn sec" id="chshare">Share</button></div></div>';
+  }catch(e){return ''}
+}
 function liveTab(){
   // The score strip keeps its own block so the side box can sit directly under it on a
   // phone, while on a wide screen the two sit side by side.
-  var st=S.state,i=cur(),h='<div class="mk-score">'+scoreCard()+'</div><div class="mk-rest">';
+  var st=S.state,i=cur(),h='<div class="mk-score">'+scoreCard()+championsCard()+'</div><div class="mk-rest">';
   if(!st.result){
     var on=i.batting.filter(function(b){return b.notOut});
     h+='<h1>Batters</h1><div class="card" style="padding:6px 16px"><table class="tbl"><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>'+
@@ -1897,7 +2243,7 @@ function oversTab(){
 }
 function tabsHtml(){var st=S.state,c=S.config;
   var pill=st.result?'<span class="stp fin">RESULT</span>':(st.innings.some(function(i){return (i.balls>0||i.summary||i.done||i.batting.length)})?'<span class="stp lv"><i></i>LIVE</span>':'<span class="stp">UPCOMING</span>');
-  return '<div class="stick"><div class="mhead"><div class="mrow"><b>'+esc(c.title)+'</b>'+pill+'</div><div class="msub">'+esc(c.teams[0].name)+' v '+esc(c.teams[1].name)+' · '+c.overs+' overs a side'+(c.date?' · '+esc(niceDate(c.date)):'')+'</div><div class="mupd"><span id="upd"></span></div></div>'+mini()+'<div class="tabs">'+[['live','Live'],['card','Scorecard'],['comm','Commentary'],['overs','Overs']].map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div>'}
+  return '<div class="stick"><div class="mhead"><div class="mrow"><b>'+esc(c.title)+'</b>'+((FINAL_IDS&&FINAL_IDS[id])?'<span class="stp final">FINAL</span>':'')+pill+'</div><div class="msub">'+esc(c.teams[0].name)+' v '+esc(c.teams[1].name)+' · '+c.overs+' overs a side'+(c.date?' · '+esc(niceDate(c.date)):'')+'</div><div class="mupd"><span id="upd"></span></div></div>'+mini()+'<div class="tabs">'+[['live','Live'],['card','Scorecard'],['comm','Commentary'],['overs','Overs']].map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></div>'}
 function viewerBody(){return tab==='live'?liveTab():tab==='card'?scorecardTab():tab==='comm'?commentaryTab():oversTab()}
 /* The one box beside the scorecard: watch live, then share and the two downloads. The
    alert card and its Telegram row are mounted into the same box by the alerts code. */
@@ -2147,9 +2493,36 @@ function regPage(){
 }
 
 /* ---------- approved roster: public names only ---------- */
+/* One gold card per player. The role can be in the name ("Name (C)") or a field, and the
+   department is shown only when the tournament publishes one; with no department the card
+   is the name and the badge alone, which is what the KCL roster gives us today. */
+function squadCardsHtml(t){
+  var pl=(t&&t.players)||[];
+  if(!pl.length)return '';
+  var cards=pl.map(function(p,n){
+    var name='',role='',dept='';
+    if(typeof p==='string'){var m=/ \((C|VC)\)\s*$/.exec(p);name=p.replace(/ \((C|VC)\)\s*$/,'');role=m?m[1]:'';}
+    else{name=p.name||'';dept=p.dept||'';role=p.role==='c'?'C':p.role==='vc'?'VC':(/ \((C|VC)\)\s*$/.test(name)?/ \((C|VC)\)\s*$/.exec(name)[1]:'');name=name.replace(/ \((C|VC)\)\s*$/,'');}
+    var bits=name.trim().split(/\s+/).filter(function(x){return x;});
+    var ini=((bits[0]||'?')[0]+(bits[1]?bits[1][0]:'')).toUpperCase();
+    return '<div class="sqcard'+(role==='C'?' cap':'')+'" style="--i:'+n+'">'+
+      '<div class="pini"><span class="pfill">'+esc(ini)+'</span></div>'+
+      '<div class="pmeta"><b>'+esc(name||'Player')+'</b>'+(dept?'<span>'+esc(dept)+'</span>':'')+'</div>'+
+      (role?'<i class="prole'+(role==='C'?' c':'')+'">'+role+'</i>':'')+'</div>';
+  }).join('');
+  return '<div class="squadgrid">'+cards+'</div>';
+}
+/* The numbered list stays only where it earns its place: the employee ID and the
+   department. The public KCL page publishes names only, so there the cards are the squad
+   and the list would be the same names printed a second time. */
+function rosterListHtml(t){
+  var pl=(t&&t.players)||[];
+  if(!pl.some(function(p){return p&&typeof p==='object'&&(p.empId||p.dept)}))return '';
+  return '<ol style="padding-left:24px;line-height:2">'+pl.map(function(p){return '<li style="margin-bottom:10px">'+esc(typeof p==='string'?p.replace(/ \((C|VC)\)$/,''):p.name)+(typeof p==='object'?'<div class="mut" style="font-size:13px;line-height:1.6;overflow-wrap:anywhere">Employee ID: '+esc(p.empId||'Not provided')+'<br>Department: '+esc(p.dept||'Not provided')+'</div>':'')+'</li>'}).join('')+'</ol>';
+}
 function approvedRosterHtml(j){
   var teams=Array.isArray(j.teams)?j.teams:[],selected=new URLSearchParams(location.search).get('team');if(selected)teams=teams.filter(function(t){return t.id===selected});
-  return '<div class="hero wide"><h2 class="fire">'+esc(j.name)+'</h2><p>Approved teams and player details</p></div><div class="card"><div class="row"><b>'+teams.length+' approved team'+(teams.length===1?'':'s')+'</b><button class="btn sec sm" id="rorefresh">Refresh list</button></div><div class="mut" id="rostatus">Updated '+esc(new Date().toLocaleTimeString())+'. New registrations appear only after organiser approval. Updates every 15 seconds while this page is open.</div></div>'+ (teams.length?teams.map(function(t){return '<div class="card"><h2>'+esc(t.name)+'</h2><ol style="padding-left:24px;line-height:2">'+t.players.map(function(p){return '<li style="margin-bottom:10px">'+esc(typeof p==='string'?p.replace(/ \((C|VC)\)$/,''):p.name)+(typeof p==='object'?'<div class="mut" style="font-size:13px;line-height:1.6;overflow-wrap:anywhere">Employee ID: '+esc(p.empId||'Not provided')+'<br>Department: '+esc(p.dept||'Not provided')+'</div>':'')+'</li>'}).join('')+'</ol></div>'}).join(''):'<div class="card">No approved teams yet.</div>');
+  return '<div class="rosterpage"><div class="hero wide"><h2 class="fire">'+esc(j.name)+'</h2><p>Approved teams and player details</p></div><div class="card"><div class="row rohead"><b>'+teams.length+' approved team'+(teams.length===1?'':'s')+'</b><button class="btn sec sm" id="rorefresh">Refresh list</button></div><div class="mut" id="rostatus">Updated '+esc(new Date().toLocaleTimeString())+'. New registrations appear only after organiser approval. Updates every 15 seconds while this page is open.</div></div>'+ (teams.length?teams.map(function(t){return '<div class="card"><h2>'+esc(t.name)+'</h2>'+squadCardsHtml(t)+rosterListHtml(t)+'</div>'}).join(''):'<div class="card">No approved teams yet.</div>')+'</div>';
 }
 function rosterPage(){
   document.title='Approved teams and players | KCL';var loading=false;
@@ -2822,12 +3195,12 @@ else{
     }
     if(state.on){
       return '<div class="kcl-al"><div class="kcl-al-row"><div class="kcl-al-ic">'+TICK+'</div><div class="kcl-al-t">'+
-        '<b><span class="kcl-long">Alerts are on for this phone</span><span class="kcl-short">Alerts on</span></b><span>Match start and result. Wickets, fifties and the rest are on the Telegram channel.</span></div></div>'+
+        '<b><span class="kcl-long">Alerts are on for this phone</span><span class="kcl-short">Alerts on</span></b><span>Match start, innings break, second innings and result. Wickets, fifties and the rest are on the Telegram channel.</span></div></div>'+
         '<div class="kcl-al-links"><button class="kcl-al-lk" id="'+p+'test">Send a test</button>'+
         '<button class="kcl-al-lk" id="'+p+'off">Turn off</button></div>'+msg+tgRow()+'</div>';
     }
     return '<div class="kcl-al"><div class="kcl-al-row"><div class="kcl-al-ic">'+BELL+'</div><div class="kcl-al-t">'+
-      '<b><span class="kcl-long">Get match alerts on your phone</span><span class="kcl-short">Match alerts</span></b><span>Match start and result</span></div></div>'+
+      '<b><span class="kcl-long">Get match alerts on your phone</span><span class="kcl-short">Match alerts</span></b><span>Match start, innings break, second innings and result</span></div></div>'+
       '<button class="btn pri kcl-al-btn" id="'+p+'on">Turn on alerts</button>'+
       '<div class="kcl-al-note">Free · No app · Quiet 10pm to 8am</div>'+msg+tgRow()+'</div>';
   }
@@ -2890,7 +3263,8 @@ else{
       anchor.insertAdjacentElement('afterend',d);
     }
     if(!supported){d.innerHTML='';return}
-    // The follow card is gone on purpose. A phone only gets match start and result now,
+    // The follow card is gone on purpose. A phone only gets match start, innings break,
+    // second innings and result now,
     // so "a wicket alert each time a wicket falls in this match" would be a promise the
     // app no longer keeps. The /api/push/follow endpoint is still there, so the feature
     // can come back with one block of markup if it is ever wanted again.
@@ -2904,7 +3278,7 @@ else{
     try{matchTList().forEach(function(t){if(t&&t.id&&cands.indexOf(t.id)<0)cands.push(t.id)})}catch(e){}
     if(!cands.length)return;
     var d=document.createElement('div');d.id='kcl-admin';d.className='card';
-    d.innerHTML='<b>Match alerts</b><div class="mut" style="margin-top:6px">Phone notifications for this tournament: match start and result, nothing else. The Telegram channel gets everything: start, wickets, fifties, hundreds, innings break and result. Quiet from 10pm to 8am. Free, nothing to pay.</div><div id="kcl-admin-body" class="mut" style="margin-top:8px">Loading...</div>';
+    d.innerHTML='<b>Match alerts</b><div class="mut" style="margin-top:6px">Phone notifications for this tournament: match start, innings break, second innings start and result, nothing else. The Telegram channel gets everything: start, wickets, fifties, hundreds, innings break and result. Quiet from 10pm to 8am. Free, nothing to pay.</div><div id="kcl-admin-body" class="mut" style="margin-top:8px">Loading...</div>';
     pane.appendChild(d);
     tryAdmin(cands,0,d);
   }
@@ -3037,7 +3411,7 @@ else{
   function tickerEl(){
     var t=document.getElementById('kcl-tick');
     if(t)return t;
-    var line='Turn on match alerts · match start and result on this phone · ';
+    var line='Turn on match alerts · start, innings break, second innings, result on this phone · ';
     t=document.createElement('div');t.id='kcl-tick';t.className='kcl-tick';
     t.setAttribute('role','button');t.setAttribute('tabindex','0');t.setAttribute('aria-label',line);
     t.innerHTML='<div class="kcl-tick-in"><div class="kcl-tick-row"><span>'+line+'</span><span aria-hidden="true">'+line+'</span></div></div><span class="kcl-tick-go">Turn on</span>';
@@ -3184,19 +3558,23 @@ else{
 (function(){
   var m=location.pathname.match(/^\/m\/([a-z0-9]+)/);
   if(!m)return;
-  var applied='';
+  var applied='',misses=0;
   function ask(){
     if(document.hidden)return;
     fetch('/api/ytlive',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
       if(!j)return;
       if(j.live&&j.videoId){
+        misses=0;
         if(applied===j.videoId)return;
         if(typeof window.__ytApply!=='function')return;
         applied=j.videoId;window.__ytApply(j.videoId);return;
       }
-      // A YouTube wobble must not pull the player out from under someone watching.
+      // A YouTube wobble must not pull the player out from under someone watching. An
+      // answer we could not get changes nothing, and a plain "not live" has to come back
+      // three checks running, about three minutes, before the player is taken away: a
+      // dropped signal at the ground reconnects well inside that.
       if(j.error)return;
-      if(applied){applied='';if(typeof window.__ytClear==='function')window.__ytClear();}
+      if(applied){misses++;if(misses<3)return;applied='';misses=0;if(typeof window.__ytClear==='function')window.__ytClear();}
     }).catch(function(){});
   }
   ask();

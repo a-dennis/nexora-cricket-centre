@@ -6,8 +6,9 @@
    Home Screen iPhone) carries the message, so it arrives with the page closed.
 
    Rules it enforces (agreed with Denny):
-   - match start, innings break, result, batter fifty and hundred go to everyone who
-     enabled alerts; wickets go only to someone who tapped "Follow this match".
+   - a phone gets four moments in a match and nothing else: match start, innings break,
+     second innings start and the result (revised 2026-12-18).
+   - wickets, fifties and hundreds go to the Telegram channel only.
    - never a ball, a boundary or a run-by-run update.
    - nothing between 10pm and 8am (India time).
    - nothing for practice matches, unlisted (retired) tournaments, or a tournament whose
@@ -29,8 +30,8 @@ const QUIET_END = 8;      // 8am
 const MAX_SUBS = 2000;
 const SUB_PREFIX = 'push_sub_';
 const SENT_PREFIX = 'push_sent_';   // per match: which phone milestones have gone out
-// The only two things a phone is told about. Everything else is Telegram's job.
-const PHONE_KINDS = ['start', 'result'];
+// The only four things a phone is told about. Everything else is Telegram's job.
+const PHONE_KINDS = ['start', 'break', 'start2', 'result'];
 const VAPID_KEY = 'push_vapid';
 const OFF_PREFIX = 'push_off_';
 
@@ -311,6 +312,9 @@ function oversText(b) { return Math.floor(b / 6) + (b % 6 ? '.' + (b % 6) : '');
 function detect(match, before, after) {
   const cfg = match.config, out = [];
   const live = (st) => st.innings.some((i) => (i.log && i.log.length) || i.balls > 0 || i.summary);
+  // Has this one innings actually begun? A recorded summary counts as played; an innings
+  // that only exists (created at the break, with its target) has not started yet.
+  const innLive = (x) => !!(x && !x.summary && ((x.log && x.log.length) || x.balls > 0));
 
   if (!live(before) && live(after)) {
     out.push({ kind: 'start', title: 'Match starting', body: teamName(cfg, 0) + ' vs ' + teamName(cfg, 1) + ' has started. Tap for the live score.',
@@ -345,6 +349,17 @@ function detect(match, before, after) {
       else if (was < 50 && now >= 50) out.push({ kind: 'fifty', title: 'FIFTY', body: nm + ' (' + teamName(cfg, a.bat) + ') ' + now + ' off ' + nb.balls + ' balls.',
         card: { type: 'fifty', player: nm, team: teamName(cfg, a.bat), runs: now, balls: nb.balls, score: a.runs + '/' + a.wkts, overs: oversText(a.balls) } });
     });
+
+    // second innings start: the first delivery of the chase. Phone only - the Telegram
+    // channel keeps exactly the six moments it already posts, so this one is filtered
+    // out before the channel is touched (see phoneOnly below).
+    if (i === 1 && !innLive(b) && innLive(a)) {
+      const need = a.target ? Math.max(0, a.target - (a.runs || 0)) : 0;
+      out.push({
+        kind: 'start2', phoneOnly: true, title: 'Second innings',
+        body: teamName(cfg, a.bat) + ' are batting' + (need ? '. They need ' + need + ' to win from ' + cfg.overs + ' over' + (cfg.overs === 1 ? '' : 's') + '.' : '.'),
+      });
+    }
 
     // innings break
     if (a.done && !b.done && i + 1 < after.innings.length && !after.result) {
@@ -392,14 +407,14 @@ async function afterSave(info) {
     if (!t || !t.listed) return { sent: 0 }; // retired or hidden tournament
     if (!(await alertsEnabled(tid))) return { sent: 0 };
 
-    // A phone gets the two moments that matter in the tray and nothing else: the start
-    // and the result. Wickets, fifties, hundreds and the innings break are what the
-    // Telegram channel is for, so they no longer go to phones at all.
+    // A phone gets the four moments Denny asked for on 2026-12-18 and nothing else: the
+    // start, the innings break, the second innings starting and the result. Wickets,
+    // fifties and hundreds stay on the Telegram channel, exactly as before.
     const phoneItems = items.filter((it) => PHONE_KINDS.indexOf(it.kind) >= 0);
 
     // One milestone, one buzz. A retried save, a resent event or a phone that reconnects
     // can all reach this function again for a moment that has already been sent, so each
-    // match remembers which of the two it has already pushed.
+    // match remembers which of the four it has already pushed.
     let done = [];
     try { done = JSON.parse((await store.getSetting(SENT_PREFIX + info.id)) || '[]'); } catch (e) { done = []; }
     if (!Array.isArray(done)) done = [];
@@ -444,7 +459,7 @@ async function afterSave(info) {
     // nothing that already went out. A channel is its own opt-in: it gets every alert,
     // wickets included, whether or not anyone is following that match on a phone.
     let tg = null;
-    try { tg = await tgPublish(items, info.id); } catch (e) { tg = null; }
+    try { tg = await tgPublish(items.filter((it) => !it.phoneOnly), info.id); } catch (e) { tg = null; }
     return { sent: sent, telegram: tg };
   } catch (e) {
     console.error('push afterSave: ' + (e && e.message));
@@ -463,7 +478,7 @@ async function sendTest(token) {
   await ensureKeys();
   const r = await sendOne(s, {
     title: 'KCL alerts are on',
-    body: 'This is a test. Match start, innings break, result, fifties and hundreds will come here.',
+    body: 'This is a test. Match start, innings break, second innings and result will come here.',
     url: '/live',
     tag: 'test',
     mute: '/n/mute/' + token,

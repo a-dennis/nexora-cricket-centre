@@ -125,7 +125,7 @@ function scan(config, events) {
   assert.deepStrictEqual(detectAt(cfg(), ev).filter((x) => !['start'].includes(x.kind)), [], 'a four sends nothing');
   console.log('ok no boundary noise');
 
-  // ---- who receives what: a phone gets match start and result, nothing else ----
+  // ---- who receives what: a phone gets the four moments, wickets and fifties never ----
   const store = memStore(true);
   push.init({ store, engine, sender });
   sent = [];
@@ -167,7 +167,22 @@ function scan(config, events) {
 
   sent = [];
   await push.afterSave({ id: 'abcdefgh', config: m1.c, oldEvents: breakEvents.slice(0, -1), newEvents: breakEvents });
-  assert.strictEqual(sent.length, 0, 'the innings break no longer reaches a phone');
+  assert.strictEqual(sent.length, 2, 'the innings break now reaches both phones');
+  assert.ok(sent.every((x) => x.payload.title === 'Innings break'), 'break title: ' + sent[0].payload.title);
+  assert.ok(/need \d+ to win/.test(sent[0].payload.body), 'break body: ' + sent[0].payload.body);
+
+  // ---- second innings start: its own alert, and it fires once ----
+  const start2Events = milestoneEvents(m1.c, m1.ev, 'start2');
+  sent = [];
+  await push.afterSave({ id: 'abcdefgh', config: m1.c, oldEvents: start2Events.slice(0, -1), newEvents: start2Events });
+  assert.strictEqual(sent.length, 2, 'the second innings start reaches both phones');
+  assert.ok(sent.every((x) => x.payload.title === 'Second innings'), 'second innings title: ' + sent[0].payload.title);
+  assert.ok(/Beta are batting/.test(sent[0].payload.body), 'second innings names the batting side: ' + sent[0].payload.body);
+  assert.ok(/need \d+ to win from 1 over\b/.test(sent[0].payload.body), 'second innings carries the chase, one over said in the singular: ' + sent[0].payload.body);
+  assert.deepStrictEqual(sent.map((x) => x.payload.tag), ['kcl-abcdefgh', 'kcl-abcdefgh'], 'the second innings carries the same match tag');
+  sent = [];
+  await push.afterSave({ id: 'abcdefgh', config: m1.c, oldEvents: start2Events.slice(0, -1), newEvents: start2Events });
+  assert.strictEqual(sent.length, 0, 'a resent first ball of the chase does not buzz twice');
 
   sent = [];
   await push.afterSave({ id: 'abcdefgh', config: m1.c, oldEvents: [], newEvents: startEvents });
@@ -185,7 +200,7 @@ function scan(config, events) {
   assert.deepStrictEqual(sent.map((x) => x.payload.tag), ['kcl-abcdefgh', 'kcl-abcdefgh'], 'the result carries the same tag as the start, so it replaces it');
   await push.afterSave({ id: 'abcdefgh', config: m1.c, oldEvents: resultEvents.slice(0, -1), newEvents: resultEvents });
   assert.strictEqual(sent.length, 2, 'a resent result does not buzz twice');
-  console.log('ok phones: exactly one start and one result per match, retries and reconnects included');
+  console.log('ok phones: one start, break, second innings and result per match, retries and reconnects included');
 
   // ---- never for practice or retired tournaments ----
   sent = [];
@@ -381,9 +396,38 @@ function scan(config, events) {
   for (const pair of [['start', /MATCH STARTING/], ['wicket', /WICKET!/], ['fifty', /FIFTY!/], ['hundred', /HUNDRED!/], ['break', /INNINGS BREAK/], ['result', /RESULT/]]) {
     assert.ok(pair[1].test(allText), 'the channel must still get the ' + pair[0] + ' milestone');
   }
-  assert.strictEqual(sent.length, 2, 'the phones on the same run got the start and the result, and nothing else');
+  assert.deepStrictEqual(sent.map((x) => x.payload.title), ['Match starting', 'Innings break', 'Second innings', 'Result'],
+    'the phones on the same run got exactly the four moments, in match order');
+  assert.strictEqual(tgHits6.length, 6, 'the channel got its six messages, no more: ' + tgHits6.map((h) => h.text.split('\n')[0]).join(' | '));
+  assert.ok(!/second innings/i.test(allText), 'the channel must NOT get the second innings start: ' + allText);
   tgSrv6.close();
-  console.log('ok telegram: all six milestones on one run, phones still only start and result');
+  console.log('ok telegram: all six milestones on one run, phones get the four and the channel none of the second innings');
+
+  // ---- a whole match scored one save at a time: exactly four phone buzzes, in order ----
+  const fourStore = memStore(true);
+  push.init({ store: fourStore, engine, sender });
+  await push.subscribe({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD', keys: { p256dh: 'H'.repeat(87), auth: 'J'.repeat(22) } } });
+  const m4 = oneOver();
+  sent = [];
+  for (let k = 1; k <= m4.ev.length; k++) {
+    await push.afterSave({ id: 'fourkinds1', config: m4.c, oldEvents: m4.ev.slice(0, k - 1), newEvents: m4.ev.slice(0, k) });
+  }
+  assert.deepStrictEqual(sent.map((x) => x.payload.title), ['Match starting', 'Innings break', 'Second innings', 'Result'],
+    'a whole match on a phone is four buzzes, in order: ' + JSON.stringify(sent.map((x) => x.payload.title)));
+  assert.ok(sent.every((x) => x.payload.tag === 'kcl-fourkinds1'), 'every one of the four keeps the one-tag-per-match rule');
+  assert.ok(sent.every((x) => x.payload.url === '/m/fourkinds1'), 'every one of the four opens the match');
+  console.log('ok phones: a whole match is exactly four buzzes - start, innings break, second innings, result');
+
+  // ---- a match entered as a completed summary never invents a second-innings alert ----
+  const sumC = cfg({ overs: 5 }); sumC.tid = 'hovxdntl';
+  const sumEv = [{ t: 'completedSummary', innings: [{ runs: 120, wkts: 6, balls: 30 }, { runs: 110, wkts: 8, balls: 30 }], winner: 0 }];
+  sent = [];
+  await push.afterSave({ id: 'summarym1', config: sumC, oldEvents: [], newEvents: sumEv });
+  // A match typed in as a completed summary already produced start + result in one save
+  // before this change; what must never appear is a second-innings alert for a chase
+  // that was never played.
+  assert.deepStrictEqual(sent.map((x) => x.payload.title), ['Match starting', 'Result'], 'a summary match buzzes start and result, never a second innings');
+  console.log('ok phones: a completed summary does not invent a second innings');
 
   // ---- what the service worker is actually told ----
   // This is the part that can be proven here: both pushes carry the same tag, and the
