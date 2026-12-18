@@ -450,6 +450,14 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
 .champ-line{padding:12px 18px 0;font-weight:800;color:#8a6a1e;font-size:15px}
 .champ-actions{display:flex;gap:10px;padding:14px 18px 18px}
 .champ-actions .btn{flex:1;margin:0;min-width:0}
+/* The player host: outside #app so a rebuild cannot touch it, laid over its slot. */
+#vidhost{position:absolute;left:0;top:0;z-index:6;display:none;pointer-events:auto}
+#vidhost .kcl-vidcard{margin:0}
+/* The slot takes the same place in the phone's grid that the player card used to take, so
+   the page looks exactly as it did: full width above the button row. */
+.vidslot{min-height:1px;grid-column:1/-1;order:-1}
+@media(max-width:767px){.vidslot{width:100%}}
+
 /* ---------- the finals card on the home page (18 Dec) ----------
    Denny: "let the card be big and like heavy fight matches". Deep bronze face with gold
    foil type, the word FINALS set large, both finals named and the date in full. It sits
@@ -2247,12 +2255,49 @@ function tabsHtml(){var st=S.state,c=S.config;
 function viewerBody(){return tab==='live'?liveTab():tab==='card'?scorecardTab():tab==='comm'?commentaryTab():oversTab()}
 /* The one box beside the scorecard: watch live, then share and the two downloads. The
    alert card and its Telegram row are mounted into the same box by the alerts code. */
+/* ---------- the player that survives a re-render (18 Dec) ----------
+   Denny: "if batsman hits six or four the pop up arrives ... that is making live video to
+   stop". The cause was not the pop-up: the viewer page rebuilds its whole body on every
+   ball, which threw the player away and started the stream again. An iframe that is moved
+   in the DOM reloads too, so the player is kept out of #app entirely and laid over the slot
+   the page leaves for it. Same stream, same element, untouched. */
+function vidKey(){
+  var v=(S&&S.config&&S.config.videoId)||window.__ytAuto||'';
+  if(!v||!/^[A-Za-z0-9_-]{11}$/.test(v))return '';
+  return v+'|'+((S&&S.config&&S.config.videoShape)==='landscape'?'l':'p');
+}
+function vidSlotHtml(){
+  if(!vidKey())return '';
+  if(S&&S.config&&ninjaViewUrl(S.config.ninjaView))return '';
+  return '<div class="vidslot"></div>';
+}
+function syncVid(){
+  var key=vidKey(),host=document.getElementById('vidhost');
+  if(!key){if(host)host.style.display='none';return}
+  var slot=document.querySelector('.vidslot');
+  if(!slot){if(host)host.style.display='none';return}
+  if(!host){host=document.createElement('div');host.id='vidhost';document.body.appendChild(host)}
+  if(host.getAttribute('data-key')!==key){
+    host.setAttribute('data-key',key);
+    host.innerHTML='<div class="kcl-side"><div class="kcl-watchcard kcl-live-now">'+videoCardView()+'</div></div>';
+  }
+  var r=slot.getBoundingClientRect();
+  host.style.display='block';
+  host.style.left=Math.round(r.left+window.pageXOffset)+'px';
+  host.style.top=Math.round(r.top+window.pageYOffset)+'px';
+  host.style.width=Math.round(r.width)+'px';
+  var h=host.offsetHeight;
+  if(h)slot.style.height=h+'px';
+}
+window.addEventListener('scroll',function(){try{syncVid()}catch(e){}},{passive:true});
+window.addEventListener('resize',function(){try{syncVid()}catch(e){}});
+
 function sideBoxHtml(){
   var njLive=ninjaViewUrl(S.config.ninjaView);
   // Two labels per button: the long one the desktop shows, and a short one for the
   // compact phone rows, so the three actions fit on one line without losing their meaning.
   var autoLive=!njLive&&!!window.__ytAuto;
-  return '<div class="kcl-watchcard'+(autoLive?' kcl-live-now':'')+'">'+(njLive?'':videoCardView())+(njLive?'':ytLiveCard())+'</div>'+
+  return '<div class="kcl-watchcard'+(autoLive?' kcl-live-now':'')+'">'+(njLive?'':vidSlotHtml())+(njLive?'':ytLiveCard())+'</div>'+
     '<div class="card kcl-sharecard"><div class="kcl-sharegrid">'+
     '<button class="btn sec" id="share"><span class="kcl-long">Share this live scoreboard</span><span class="kcl-short">Share</span></button>'+
     '<button class="btn sec" id="dlrep"><span class="kcl-long">Download match report</span><span class="kcl-short">Report</span></button>'+
@@ -2273,7 +2318,7 @@ function render(){
   var h=head()+tabsHtml()+'<div class="dsk '+(mode==='s'?'sc':'vw')+'"><div class="dl">'+(mode==='s'?vbody:'<div class="mk-grid">'+vbody+vside+'</div>')+(mode==='s'?'</div><div class="dr">':'');
   if(mode==='s')h+=scorerPanel()+videoCard()+attachCard()+'<div class="card"><button class="btn sec" id="dlrep">Download match report</button><button class="btn sec" id="dlimg" style="margin-top:10px">Save scorecard as image</button>'+(hasMatchMedia()?'<button class="btn sec" id="dlbk" style="margin-top:10px">Download match backup (file)</button>':'')+'<div class="mut" style="font-size:12.5px;margin-top:8px">The report is a printable match card. The backup file holds every ball and can restore this match later. It never contains your scorer link.</div></div>';
 
-  h+='</div></div>'+FOOT;app.innerHTML=h;tickLabel();wire();
+  h+='</div></div>'+FOOT;app.innerHTML=h;tickLabel();wire();try{syncVid()}catch(e){}
   if(mode==='s')openNeeds();
 }
 function wire(){
