@@ -460,14 +460,19 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
 
 /* ---------- the finals card on the home page (18 Dec) ----------
    Denny: "let the card be big and like heavy fight matches". Deep bronze face with gold
-   foil type, the word FINALS set large, both finals named and the date in full. It sits
-   under the scores, never above them, so a live match is never pushed off the first screen,
-   and it removes itself after the day it announces. */
+   foil type, the word FINALS set large, both finals named and the date in full. On the day
+   itself it sits at the very top of the Viewer tab, above the scores, because he asked for
+   the final card on top; it removes itself after the day it announces. */
 .finalscard{position:relative;overflow:hidden;margin-top:16px;padding:16px 18px 17px;border-radius:16px;
  background:linear-gradient(150deg,#8a5a12 0%,#6b4400 42%,#4a2f00 100%);border:1px solid #a97c1e;
  box-shadow:0 14px 30px #4a2f0040,inset 0 1px 0 #ffe9a866}
-.finalscard:before{content:"";position:absolute;top:-60%;left:-30%;width:44%;height:230%;transform:rotate(18deg);
- background:linear-gradient(90deg,transparent,#ffffff00 10%,#ffe9a85c 48%,#ffffff00 88%,transparent);pointer-events:none}
+.finalscard:before{content:"";position:absolute;top:-70%;left:0;width:22%;height:240%;
+ transform:translateX(-200%) rotate(18deg);pointer-events:none;
+ background:linear-gradient(90deg,transparent,#ffffff00 8%,#ffe9a8cc 50%,#ffffff00 92%,transparent);
+ /* The same slow sweep as the gold squad cards (sqshine, 7s, same easing), not a second
+    animation: one pass of light every loop, and nothing for it to touch outside the card. */
+ animation:sqshine 7s cubic-bezier(.35,0,.65,1) infinite}
+@media(prefers-reduced-motion:reduce){.finalscard:before{animation:none;transform:translateX(-40%) rotate(18deg)}}
 .finalscard .fctop{display:flex;align-items:center;gap:8px}
 .finalscard .fckick{font-size:10px;letter-spacing:.28em;font-weight:900;color:#ffd97a;opacity:.9}
 .finalscard .fctag{margin-left:auto;font-size:10px;letter-spacing:.16em;font-weight:900;color:#3d2600;
@@ -1525,12 +1530,14 @@ function finalsCardHtml(){
 function viewPane(){
   // The same "Watch live on YouTube" card as the match Live tab, at the top of the
   // Viewer tab, so anyone who opens the app can reach the live stream straight away.
-  var h='<div id="kcl-alerts"></div>'+ytLiveCard()+'<b>Watching the scores?</b><span class="mut" id="vlead"></span><div id="vgrps">';
+  // On a finals day the poster is the headline: the card sits above everything else in the
+  // Viewer tab, so it is the first thing a viewer sees, with the scores straight below it.
+  var h=finalsCardHtml()+'<div id="kcl-alerts"></div>'+ytLiveCard()+'<b>Watching the scores?</b><span class="mut" id="vlead"></span><div id="vgrps">';
   // The Viewer tab lists only tournaments the organiser has switched on for the home
   // Viewer tab. Groups are never built from this device's saved tournament memory
   // (ct_list / ct_view): a tournament hidden with that switch used to keep showing
   // here on every device that had opened its calendar link before.
-  h+='</div>'+finalsCardHtml()+'<span class="mut" id="vexp" style="display:none">No sign-in, nothing to create. Open the match link or calendar link the organiser shared - live scores, commentary and results update by themselves. Got a link on WhatsApp? Tap it, or paste it in the Open a link box below.</span>';
+  h+='</div>'+'<span class="mut" id="vexp" style="display:none">No sign-in, nothing to create. Open the match link or calendar link the organiser shared - live scores, commentary and results update by themselves. Got a link on WhatsApp? Tap it, or paste it in the Open a link box below.</span>';
   h+='<button class="btn sec small" style="margin-top:10px" data-go="olink">Open a shared link</button>';
   h+='<div style="margin-top:16px;text-align:center"><a href="/launch">✨ Grand opening ceremony</a></div>';
   return h;
