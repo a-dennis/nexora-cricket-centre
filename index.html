@@ -469,9 +469,11 @@ body:has(.dsk) .stick .tabs button.on{background:#b8892f!important;color:#fff;bo
 .finalscard:before{content:"";position:absolute;top:-70%;left:0;width:24%;height:240%;
  transform:translateX(-200%) rotate(18deg);pointer-events:none;
  background:linear-gradient(90deg,transparent,#ffffff00 8%,#fffbe8e6 50%,#ffffff00 92%,transparent);
- /* The same slow sweep as the gold squad cards (sqshine, 7s, same easing), not a second
-    animation: one pass of light every loop, and nothing for it to touch outside the card. */
- animation:sqshine 7s cubic-bezier(.35,0,.65,1) infinite}
+ /* The same sweep the gold squad cards use (sqshine, same easing and colour), not a second
+    animation. It runs at 4s here rather than the squad cards' 7s, because Denny asked for a
+    quicker shine on the finals card: the pass itself is therefore quicker too. One band of
+    light, and nothing for it to touch outside the card. */
+ animation:sqshine 4s cubic-bezier(.35,0,.65,1) infinite}
 @media(prefers-reduced-motion:reduce){.finalscard:before{animation:none;transform:translateX(-40%) rotate(18deg)}}
 .finalscard .fctop{display:flex;align-items:center;gap:8px}
 .finalscard .fckick{font-size:10px;letter-spacing:.28em;font-weight:900;color:#ffd97a;opacity:.9}
